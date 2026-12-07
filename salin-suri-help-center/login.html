@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login · Salin-Suri Support</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Konkhmer+Sleokchher&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#161618;--card:#2d3535;--line:#4d4d4c;--muted:#b7b7b7;--accent:#76ce98;--violet:#907fff;--danger:#e5736b}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:#fff;font-family:Inter,system-ui,sans-serif;min-height:100vh}
+  .page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,722px);gap:49px;padding:33px 19px 33px 42px;min-height:100vh;max-width:1440px;margin:0 auto}
+  .brand{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;padding:0 20px 60px}
+  .brand .inner{max-width:606px;display:flex;flex-direction:column;align-items:center;gap:11px}
+  .logo{width:92px;height:auto;overflow:visible}
+  .ch{display:inline-block;white-space:pre}
+  .name{font-family:'Konkhmer Sleokchher',Inter,sans-serif;font-size:52px;line-height:1.1}
+  .tag{font-size:32px;font-weight:500;line-height:1.25;}
+  .copy{position:absolute;bottom:30px;left:0;right:0;text-align:center;color:var(--muted);font-size:16px}
+  .card{background:var(--card);border-radius:20px;padding:40px;display:flex;flex-direction:column;justify-content:center;gap:29px;min-height:calc(100vh - 66px)}
+  .welcome{font-family:'Konkhmer Sleokchher',Inter,sans-serif;font-size:52px;line-height:1.1;max-width:485px}
+  .welcome span{display:block;color:var(--accent);text-align:center;padding-bottom:6px;border-bottom:5px solid var(--accent);margin-top:-6px}
+  .lead{font-size:24px;line-height:1.25;max-width:619px}
+  h2{font-family:'Konkhmer Sleokchher',Inter,sans-serif;font-size:32px;font-weight:400}
+  .field{display:flex;flex-direction:column;gap:10px}
+  .field .top{display:flex;justify-content:space-between;align-items:center}
+  label{font-size:18px}
+  .box{display:flex;align-items:center;height:60px;border:2px solid var(--line);border-radius:20px;padding:10px 20px;background:transparent;transition:border-color .15s}
+  .box:focus-within{border-color:var(--accent)}
+  .box input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:18px}
+  .box input::placeholder{color:var(--muted)}
+  .field.invalid .box{border-color:var(--danger)}
+  .err{font-size:14px;color:var(--danger)}
+  .forgot{color:var(--violet);font-weight:500;font-size:18px;text-decoration:none}
+  .forgot:hover{text-decoration:underline}
+  .eye{background:none;border:0;padding:6px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+  .eye svg{width:20px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .go{height:60px;border:0;border-radius:20px;background:var(--accent);color:#fff;font:700 18px Inter,sans-serif;cursor:pointer;transition:filter .15s}
+  .go:hover{filter:brightness(1.08)}.go[disabled]{opacity:.6;cursor:wait}
+  .banner{border-radius:12px;padding:12px 16px;font-size:15px;background:rgba(229,115,107,.15);color:#ffb4ae}
+  .banner.info{background:rgba(118,206,152,.15);color:var(--accent)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (max-width:1000px){
+    .page{grid-template-columns:1fr;padding:20px 16px;gap:24px}
+    .brand{padding:24px 0 8px}.brand .inner{gap:8px}.tag{font-size:20px}.name{font-size:40px}.logo{width:64px}
+    .copy{position:static;margin-top:24px}
+    .card{min-height:0;padding:28px 22px}.welcome,h2{font-size:36px}.lead{font-size:18px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <section class="brand" aria-label="About Salin-Suri">
+    <div class="inner">
+      <svg class="logo" viewBox="0 0 94 58" width="94" height="58" aria-hidden="true">
+        <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round">
+          <path class="seg l" pathLength="1" d="M1.14952 15.7769C17.2025 -3.38354 33.4372 -3.23663 46.9167 16.0862"/><path class="seg r" pathLength="1" d="M46.1495 15.0863C62.2025 34.2468 78.4372 34.0999 91.9167 14.7771"/>
+          <path class="seg l" pathLength="1" d="M1.14952 29.214C17.2025 10.0535 33.4372 10.2004 46.9167 29.5232"/><path class="seg r" pathLength="1" d="M46.1495 28.5233C62.2025 47.6838 78.4372 47.5369 91.9167 28.2141"/>
+          <path class="seg l" pathLength="1" d="M1.14952 42.651C17.2025 23.4905 33.4372 23.6374 46.9167 42.9602"/><path class="seg r" pathLength="1" d="M46.1495 41.9604C62.2025 61.1208 78.4372 60.9739 91.9167 41.6511"/>
+        </g></svg>
+      <div class="name" id="nm">Salin-Suri</div>
+      <p class="tag" id="tg2">A mobile application designed to monitor and assess water-quality parameters through a multi-sensor embedded monitoring system.</p>
+    </div>
+    <p class="copy">© 2026 Salin-Suri. All rights reserved.</p>
+  </section>
+
+  <form class="card" id="lf" novalidate>
+    <div class="welcome">Welcome to<span>Salin-Suri Support</span></div>
+    <p class="lead">Your central workspace for managing user concerns, tracking support requests, and resolving issues.</p>
+    <h2>Login Here</h2>
+    <div class="banner" id="bn" role="alert" hidden></div>
+    <div class="field" id="fu"><label for="uid">User ID</label><div class="box"><input id="uid" autocomplete="username" placeholder="Enter your user ID"></div><div class="err" hidden>Enter your user ID.</div></div>
+    <div class="field" id="fp"><div class="top"><label for="pw">Password</label><a class="forgot" href="#" id="fg">Forgot Password?</a></div>
+      <div class="box"><input id="pw" type="password" autocomplete="current-password" placeholder="Enter your password">
+        <button type="button" class="eye" id="tg" aria-label="Show password"><svg viewBox="0 0 20 16"><path d="M1 8s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="10" cy="8" r="2.5"/><path id="slash" d="M3 14 17 2"/></svg></button></div>
+      <div class="err" hidden>Enter your password.</div></div>
+    <button class="go" type="submit" id="go">Login</button>
+  </form>
+</div>
+<script src="firebase-config.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  const $ = s => document.querySelector(s), bn = $('#bn');
+  const pw = $('#pw'), slash = $('#slash');
+  const sync = () => slash.style.display = pw.type === 'password' ? '' : 'none';
+  $('#tg').onclick = () => { pw.type = pw.type === 'password' ? 'text' : 'password'; $('#tg').setAttribute('aria-label', pw.type === 'password' ? 'Show password' : 'Hide password'); sync(); };
+  sync();
+  $('#fg').onclick = e => { e.preventDefault(); bn.hidden = false; bn.className = 'banner info';
+    const em = $('#uid').value.trim();
+    if (Store.mode === 'local') { bn.textContent = 'Password reset is not available in offline preview mode.'; return; }
+    if (!em.includes('@')) { bn.textContent = 'Type your account email in the User ID box, then click Forgot Password.'; return; }
+    Store.resetPassword(em).then(() => { bn.textContent = 'Password reset email sent. Check your inbox.'; }, err => { bn.className = 'banner'; bn.textContent = err.message; }); };
+  if (location.search.includes('denied')) { bn.hidden = false; bn.textContent = 'Your account does not have access to the Super Admin workspace.'; }
+  $('#lf').onsubmit = e => {
+    e.preventDefault(); bn.hidden = true; bn.className = 'banner';
+    const badU = !$('#uid').value.trim(), badP = !pw.value;
+    [['fu', badU], ['fp', badP]].forEach(([id, bad]) => { $('#' + id).classList.toggle('invalid', bad); $('#' + id + ' .err').hidden = !bad; });
+    if (badU || badP) return;
+    $('#go').disabled = true; $('#go').textContent = 'Logging in…';
+    const done = p => { location.href = 'index.html#/' + (p.role === 'admin' ? 'tickets' : 'dashboard'); };
+    const fail = m => { bn.className = 'banner'; bn.hidden = false; bn.textContent = m; $('#go').disabled = false; $('#go').textContent = 'Login'; };
+    Store.login($('#uid').value.trim(), pw.value).then(done, err => fail(err.message));
+  };
+})();
+
+// Intro animation, timings from Figma (6s timeline, repeats):
+// wave segments draw on (left 0-0.5s, right 0.47-0.97s, ease-out); "Salin-Suri" blurs in per character from 0.97s
+// (45ms stagger, 91ms each); tagline from 1.47s (20ms stagger, 40ms each).
+(function(){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
+  const T = 6000.283;
+  document.querySelectorAll('.seg').forEach(p => {
+    const left = p.classList.contains('l'), a = left ? 0 : 0.07774, b = left ? 0.08333 : 0.16107;
+    const off = {strokeDasharray:'0 1', visibility:'hidden'}, on = {strokeDasharray:'1 1', visibility:'visible'};
+    p.animate([{...off, offset:0}, {...off, offset:a, easing:'ease-out'}, {...on, offset:b}, {...on, offset:1}], {duration:T, iterations:Infinity});
+  });
+  function chars(el, start, step, dur) {
+    const txt = el.textContent; el.textContent = ''; let i = 0;
+    txt.split(/( )/).forEach(w => {
+      if (w === ' ') { el.appendChild(document.createTextNode(' ')); i++; return; }
+      const word = document.createElement('span'); word.style.cssText = 'display:inline-block;white-space:nowrap'; el.appendChild(word);
+      [...w].forEach(c => {
+        const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; word.appendChild(s);
+        const t0 = (start + i * step) / T, t1 = (start + i * step + dur) / T; i++;
+        const hid = {opacity:0, filter:'blur(14px)'}, vis = {opacity:1, filter:'blur(0)'};
+        s.animate([{...hid, offset:0}, {...hid, offset:t0}, {...vis, offset:Math.min(t1, .999)}, {...vis, offset:1}], {duration:T, iterations:Infinity});
+      });
+    });
+  }
+  chars(document.querySelector('#nm'), 966.448, 45.4546, 90.909);
+  chars(document.querySelector('#tg2'), 1466.448, 19.8623, 39.725);
+})();
+</script>
+</body>
+</html>

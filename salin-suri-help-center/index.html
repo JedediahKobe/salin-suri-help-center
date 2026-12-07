@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salin-Suri Support</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#/dashboard" aria-label="Salin-Suri home">
+      <svg viewBox="0 0 45 32" width="45" height="32" fill="#fff" aria-hidden="true"><path d="M1.20979 9.03507L2.41968 9.9239C6.0441 4.98446 9.38145 2.97644 12.2233 3.00031C15.0206 3.02381 18.0638 5.03377 21.0849 9.97866L22.3645 9.19828L23.6441 8.4179C20.4347 3.16485 16.6105 0.0370691 12.2431 0.000382076C7.92031 -0.0359303 3.79558 2.97342 -9.44781e-05 8.14625L1.20979 9.03507Z"/><path d="M22.0103 8.67049L23.2202 7.78167C26.8446 12.7211 30.182 14.7291 33.0239 14.7053C35.8211 14.6818 38.8643 12.6718 41.8854 7.72691L43.165 8.50729L44.4446 9.28767C41.2352 14.5407 37.4111 17.6685 33.0437 17.7052C28.7208 17.7415 24.5961 14.7322 20.8004 9.55932L22.0103 8.67049Z"/><path d="M1.20979 16.1267L2.41968 17.0156C6.0441 12.0761 9.38145 10.0681 12.2233 10.092C15.0206 10.1155 18.0638 12.1254 21.0849 17.0703L22.3645 16.29L23.6441 15.5096C20.4347 10.2565 16.6105 7.12874 12.2431 7.09206C7.92031 7.05574 3.79558 10.0651 -9.44781e-05 15.2379L1.20979 16.1267Z"/><path d="M22.0103 15.7622L23.2202 14.8733C26.8446 19.8128 30.182 21.8208 33.0239 21.7969C35.8211 21.7734 38.8643 19.7635 41.8854 14.8186L43.165 15.599L44.4446 16.3793C41.2352 21.6324 37.4111 24.7602 33.0437 24.7969C28.7208 24.8332 24.5961 21.8238 20.8004 16.651L22.0103 15.7622Z"/><path d="M1.20979 23.2184L2.41968 24.1072C6.0441 19.1678 9.38145 17.1598 12.2233 17.1837C15.0206 17.2072 18.0638 19.2171 21.0849 24.162L22.3645 23.3816L23.6441 22.6012C20.4347 17.3482 16.6105 14.2204 12.2431 14.1837C7.92031 14.1474 3.79558 17.1568 -9.44781e-05 22.3296L1.20979 23.2184Z"/><path d="M22.0103 22.8538L23.2202 21.965C26.8446 26.9045 30.182 28.9125 33.0239 28.8886C35.8211 28.8651 38.8643 26.8551 41.8854 21.9103L43.165 22.6906L44.4446 23.471C41.2352 28.7241 37.4111 31.8518 33.0437 31.8885C28.7208 31.9248 24.5961 28.9155 20.8004 23.7427L22.0103 22.8538Z"/></svg>
+      <span>Salin-Suri</span>
+    </a>
+    <div class="titles"><h1>Salin-Suri Support</h1><p>Welcome to Salin-Suri Support Help Center</p></div>
+    <div class="top-actions user-menu">
+      <div class="who-top"><span id="hn"></span><span id="he"></span></div>
+      <button class="avatar" id="avatar" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false"></button>
+      <div class="menu" id="menu" role="menu" hidden>
+        <div class="who"><span id="mn" class="nm"></span><span id="me"></span></div>
+        <button role="menuitem" id="chpw"><svg viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6a3 3 0 0 1 6 0v3"/></svg>Change password</button>
+        <button role="menuitem" data-logout><svg viewBox="0 0 20 20"><path d="M8 3H3v14h5M7 10h11M14 6l4 4-4 4"/></svg>Logout</button>
+      </div>
+      <div class="pwpanel" id="pwpanel" hidden>
+        <form class="pw" id="pwform" novalidate>
+          <div class="fields">
+            <div class="pwf"><input type="password" id="pw1" placeholder="Enter your new password" autocomplete="new-password" aria-label="New password"><button type="button" class="eye" data-eye="pw1" aria-pressed="false" aria-label="Show password"><svg viewBox="0 0 20 16"><path d="M1 8s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="10" cy="8" r="2.5"/><path class="slash" d="M3 14 17 2"/></svg></button></div>
+            <div class="pwf"><input type="password" id="pw2" placeholder="Re-enter your new password" autocomplete="new-password" aria-label="Re-enter new password"><button type="button" class="eye" data-eye="pw2" aria-pressed="false" aria-label="Show password"><svg viewBox="0 0 20 16"><path d="M1 8s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="10" cy="8" r="2.5"/><path class="slash" d="M3 14 17 2"/></svg></button></div>
+          </div>
+          <p class="pwerr" id="pwerr" role="alert" hidden></p>
+          <button type="submit" class="pwgo" id="pwgo">Change Password</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <nav class="sidebar" aria-label="Main">
+    <div class="nav-group">
+      <a href="#/dashboard" data-nav="dashboard" data-sa title="Dashboard"><svg viewBox="0 0 36 36"><path d="M5 17 18 5l13 12v14H22v-9h-8v9H5z"/></svg></a>
+      <a href="#/tickets" data-nav="tickets" title="Tickets"><svg viewBox="0 0 36 36"><path d="M6 12l6-6 18 18-6 6-3-3a3 3 0 0 0-4-4 3 3 0 0 0-4-4l-3-3z"/><path d="M17 15l3 3"/></svg></a>
+      <a href="#/articles" data-nav="articles" title="Articles"><svg viewBox="0 0 36 36"><path d="M18 9c-3-2-8-3-13-3v20c5 0 10 1 13 3 3-2 8-3 13-3V6c-5 0-10 1-13 3zM18 9v20"/></svg></a>
+    </div>
+    <div class="nav-group">
+      <a href="#/settings" data-sa data-nav="settings" title="Settings"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="5"/><path d="M18 3l3 4 5-1 1 5 4 3-3 4 2 5-5 1-2 5-5-2-5 2-2-5-5-1 2-5-3-4 4-3 1-5 5 1z"/></svg></a>
+      <a href="login.html" data-logout title="Log out"><svg viewBox="0 0 36 36"><path d="M15 5H6v26h9M14 18h18M26 11l7 7-7 7"/></svg></a>
+    </div>
+  </nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div id="modal-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="firebase-config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

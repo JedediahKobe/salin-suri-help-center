@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function role() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role; }
+    function isSuperAdmin() { return signedIn() && role() == 'super_admin'; }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+
+    // Profiles: read your own; only a Super Admin can read/write others.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow write: if isSuperAdmin();
+    }
+
+    // Tickets: Super Admin manages; Admin can view all and work tickets assigned to themselves.
+    // (Mobile-app users may create their own tickets.)
+    match /tickets/{id} {
+      allow read: if isSuperAdmin() || isAdmin();
+      allow delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
+        // Admin: may claim an unassigned ticket, or update one already assigned to them.
+        // After the write the ticket must be assigned to the admin, and the requester/creation date can't change.
+        || (isAdmin()
+            && request.resource.data.get('respondentId', null) == request.auth.uid
+            && (resource.data.get('respondentId', null) == null || resource.data.respondentId == request.auth.uid)
+            && request.resource.data.get('requesterId', null) == resource.data.get('requesterId', null)
+            && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null));
+      allow create: if isSuperAdmin()
+        || (signedIn() && request.resource.data.requesterId == request.auth.uid);
+    }
+
+    // Articles
+    //  Super Admin: everything (reviews, publishes, requests changes).
+    //  Admin: reads own articles + published ones; creates drafts; can edit own
+    //         draft/changes-requested articles and submit them for review ('review'),
+    //         but can never publish.
+    match /articles/{id} {
+      allow read: if isSuperAdmin()
+        || (isAdmin() && (resource.data.authorId == request.auth.uid || resource.data.status == 'published'));
+      allow create: if isSuperAdmin()
+        || (isAdmin() && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.status in ['draft', 'review']);
+      allow update: if isSuperAdmin()
+        || (isAdmin() && resource.data.authorId == request.auth.uid
+            && resource.data.status in ['draft', 'changes']
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.status in ['draft', 'review', 'deleted']);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /activityLogs/{id} {
+      allow read: if isSuperAdmin();
+      allow create: if (isSuperAdmin() || isAdmin()) && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
