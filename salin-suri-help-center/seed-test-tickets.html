@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add test tickets</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;background:#161618;color:#fff;max-width:520px;margin:40px auto;padding:0 16px}
+input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #4d4d4c;background:#2d3535;color:#fff;width:100%;margin:6px 0}
+button{background:#76ce98;color:#0f2418;font-weight:700;border:0;cursor:pointer}button:disabled{opacity:.6}
+pre{background:#1e252a;padding:12px;border-radius:10px;white-space:pre-wrap;min-height:60px}
+small{color:#b7b7b7}
+</style></head><body>
+<h1>Add test tickets</h1>
+<p><small>Developer tool. Sign in as a <b>super_admin</b> to write 8 sample tickets (#2001–#2008) into the <code>tickets</code> collection. Re-running overwrites the same 8. Delete them later in the Firebase console (they have requesterName "Test requester").</small></p>
+<input id="u" placeholder="User ID or email" autocomplete="username">
+<input id="p" type="password" placeholder="Password" autocomplete="current-password">
+<button id="go">Sign in and add tickets</button>
+<pre id="log"></pre>
+<script src="firebase-config.js"></script>
+<script type="module">
+const C = window.FIREBASE_CONFIG, O = Object.assign({ userIdDomain: 'salin-suri.app', firebaseVersion: '10.14.1' }, window.SALIN_SURI || {});
+const log = m => document.getElementById('log').textContent += m + '\n';
+const base = `https://www.gstatic.com/firebasejs/${O.firebaseVersion}/`;
+document.getElementById('go').onclick = async e => {
+  const btn = e.target; btn.disabled = true; document.getElementById('log').textContent = '';
+  try {
+    const [A, Au, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    const app = A.initializeApp(C), auth = Au.getAuth(app), db = F.getFirestore(app);
+    const id = document.getElementById('u').value.trim(), email = id.includes('@') ? id : `${id}@${O.userIdDomain}`;
+    const { user } = await Au.signInWithEmailAndPassword(auth, email, document.getElementById('p').value);
+    log('Signed in as ' + email);
+    const T = F.Timestamp, now = Date.now(), H = 3600e3;
+    const cats = ['Device Connection', 'Sensors & Readings', 'Filtration System', 'Hardware Issue', 'Application Issue', 'Other', 'Device Connection', 'Device Connection'];
+    const status = ['Pending', 'Pending', 'In Progress', 'In Progress', 'Resolved', 'Resolved', 'Pending', 'In Progress'];
+    const batch = F.writeBatch(db);
+    cats.forEach((cat, i) => {
+      const n = 2001 + i, created = now - (8 - i) * 26 * H, st = status[i], resp = st === 'Pending' ? '' : 'Test Respondent';
+      batch.set(F.doc(db, 'tickets', String(n)), {
+        number: n, category: cat, status: st, title: 'Unable to connect my Salin-Suri device',
+        description: ['My Salin-Suri device appears offline in the app and I can’t reconnect it.', 'It is powered on and near my phone, but no new readings are showing.'],
+        requesterId: user.uid, requesterName: 'Test requester',
+        respondentId: null, respondentName: resp,
+        createdAt: T.fromMillis(created),
+        resolvedAt: st === 'Resolved' ? T.fromMillis(created + 5 * H) : null,
+        reopened: false, reopenNote: null, reopenedAt: null,
+        resolution: st === 'Resolved' ? { title: 'Reconnected the device', summary: 'Re-paired the device and confirmed readings are syncing.' } : null,
+        previousResolution: null,
+        messages: [{ author: 'Ticket requester', text: 'Please help me reconnect my device so I can view the latest readings.', system: false, createdAt: T.fromMillis(created) }],
+        activity: [{ text: 'Ticket created', createdAt: T.fromMillis(created) }],
+        updatedAt: T.now()
+      });
+    });
+    await batch.commit();
+    log('Done: 8 test tickets written. Open the app and check Tickets / Dashboard.');
+  } catch (err) { log('Error: ' + (err.code || '') + ' ' + err.message); }
+  btn.disabled = false;
+};
+</script></body></html>

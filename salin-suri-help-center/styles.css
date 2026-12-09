@@ -11,7 +11,7 @@ a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-.app{display:grid;grid-template-columns:132px minmax(0,1fr);grid-template-rows:auto 1fr;gap:20px 33px;padding:0 20px 40px;max-width:1440px;margin:0 auto}
+.app{display:grid;grid-template-columns:132px minmax(0,1fr);grid-template-rows:auto 1fr;gap:20px 33px;padding:0 20px 40px;max-width:none;margin:0}
 .topbar{grid-column:1/3;display:flex;align-items:center;gap:27px;height:96px;position:sticky;top:0;z-index:30;background:var(--bg);box-shadow:0 1px 0 rgba(255,255,255,.06)}
 .brand{width:132px;display:flex;flex-direction:column;align-items:center;gap:6px;font-family:'Konkhmer Sleokchher',Inter,sans-serif;font-size:18px}
 .titles{flex:1}
@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nav-group{display:flex;flex-direction:column;gap:43px;align-items:center}
 .nav-group:last-child{gap:32px}
 .sidebar a{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
-.sidebar svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sidebar svg{flex:none;overflow:visible}
 .sidebar a.active{color:var(--accent)}
 .sidebar a:hover{color:var(--text)}
 
@@ -141,7 +141,6 @@ main{min-width:0;outline:0}
 .hub a.card{display:block;min-height:270px;transition:transform .15s,background .15s}
 .hub a.card:hover{background:#364040;transform:translateY(-2px)}
 .hub .head{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-.hub .head svg{width:40px;height:40px;stroke:var(--accent);fill:none;stroke-width:2}
 .hub .head h3{margin:0;font-size:30px}
 .hub .n{font-size:45px;font-weight:500;margin-bottom:18px}
 .hub p{color:var(--muted);font-size:18px;line-height:1.4}
@@ -197,7 +196,6 @@ main{min-width:0;outline:0}
 .tools select{background:transparent;border:1px solid var(--line)}
 .hub{gap:24px}
 .hub a.card{min-height:206px;padding:24px 16px}
-.hub .head svg{width:32px;height:32px}
 .hub .head h3{font-size:24px;font-weight:500}
 .hub .n{font-size:36px;margin-bottom:14px}
 .hub p{font-size:18px}
@@ -318,3 +316,104 @@ a.lnk{font:500 16px/1 Inter,system-ui,sans-serif;color:#78ce9f;text-decoration:n
 
 /* all buttons: white text */
 button,.btn,a.btn,input[type=submit]{color:#fff !important}
+.logout-dlg.by-avatar{position:fixed;right:20px;top:117px}
+
+/* ---- buttons per Figma: 16px Medium white, pill; primary #78ce9f, cancel/danger #ff8585, secondary 1px outline ---- */
+.btn{min-height:47px;padding:0 28px;font:500 16px/1 Inter,system-ui,sans-serif;border:1px solid #4d4d4c;background:transparent;color:#fff}
+.btn.primary{background:#78ce9f;border-color:#78ce9f}.btn.primary:hover{background:#8bd9aa}
+.btn.danger,.btn.cancel,.btn[data-x]{background:#ff8585;border-color:#ff8585}.btn.danger:hover,.btn.cancel:hover,.btn[data-x]:hover{background:#ff9a9a}
+.pg-head .btn.primary,.form-foot .btn.primary{background:#76ce98;border-color:#76ce98}
+
+/* ---- dashboard + sidebar per Figma (round 7) ---- */
+.who-top #hn{color:#fff}
+.sidebar{padding:41px 0 40px}
+.nav-group{gap:44px}.nav-group:last-child{gap:32px}
+.sidebar a{width:36px;height:36px}
+.dash .stat{padding:15px 10px 0;justify-content:flex-start;gap:8px}
+.dash .stat .row{align-items:center;font-size:20px;line-height:24px}.dash .stat .row b{font-size:16px;line-height:19px;margin-right:0}
+.dash .stat .num{font-size:45px;line-height:54px;gap:4px}
+.dash .stat .num svg{width:20px;height:28px;stroke:#76ce98;stroke-width:2}
+.dash .card:has(>.scroll>.table){padding:20px}
+.dash .table th,.dash .table td{padding-left:0;padding-right:0}
+.dash .table th:nth-child(1){width:24%}.dash .table th:nth-child(2){width:29%}.dash .table th:nth-child(3){width:32%}
+.dash .table td:nth-child(2),.dash .table td:nth-child(3){color:#d4d9d7}
+.dash .top3{display:flex;flex-direction:column}.dash .top3 .axis{margin-top:auto}
+
+/* tickets list + pager per Figma */
+.pager button[disabled]{opacity:1}
+#view.tkl{margin-left:-7px}
+.tk{padding:0 !important}.tk .table{table-layout:fixed}
+.tk .table th,.tk .table td{padding-left:0;padding-right:0}
+.tk .table th:nth-child(1),.tk .table td:nth-child(1){padding-left:40px;width:16.5%}
+.tk .table th:nth-child(2){width:18.6%}.tk .table th:nth-child(3){width:17.3%}.tk .table th:nth-child(4){width:11.7%}.tk .table th:nth-child(5){width:18.8%}
+.tk .table td:nth-child(n+2){color:#d4d9d7}.tk .table td:nth-child(3),.tk .table td:nth-child(5),.tk .table td:nth-child(6){font-size:16.9px}
+.tk .badge{width:101px}
+
+/* ---- ticket details per Figma ---- */
+.td .crumb{font-size:16px;color:#b7b7b7;white-space:pre}
+.td .page-head h2{font-size:36px;font-weight:500}
+.td .cols-main{grid-template-columns:minmax(0,1fr) 360px;gap:24px}
+.td .cols-main>.stack>.card{padding:32px}.td .cols-main>.stack:last-child>.card{padding:24px}
+.td .tk-no{font:500 16px/23px Inter,system-ui,sans-serif;letter-spacing:0;color:#78ce9f}
+.td .badge{width:auto;min-width:107px;height:33px;display:inline-flex;align-items:center;justify-content:center;padding:0 22px;font:500 16px/33px Inter,system-ui,sans-serif;border-radius:100px}
+.td .tt{font-size:28px !important;font-weight:500;margin:0 0 20px}
+.td .meta-line{font-size:16px;margin:0 0 20px}
+.td .desc h3{font-size:20px;font-weight:500;margin-bottom:12px}.td .desc p{font-size:18px;line-height:26px;font-weight:400;margin-bottom:12px}
+.td h3.xl{font-size:24px;font-weight:500}.td .h22{font-size:22px !important}.td .h24{font-size:24px !important}
+.td .cols-main>.stack:last-child h3{font-size:22px;font-weight:500;margin-bottom:16px}.td .cols-main>.stack:last-child h3.h24{font-size:24px !important}
+.td .kv{margin-bottom:20px}.td .kv span{font-size:14px;line-height:20px}.td .kv b{font-size:16px;font-weight:400;line-height:23px;display:block;margin-top:4px}
+.td .msg{border-radius:12px;background:#1f272c;padding:22px;margin-bottom:24px}.td .msg.staff,.td .msg.sys{border-left:0}
+.td .msg .meta{font-size:16px;font-weight:500;margin-bottom:12px}.td .msg .meta time{font-size:14px}.td .msg p{font-size:18px;line-height:26px}
+.td .label{font-size:18px;font-weight:500;margin-bottom:12px}
+.td .field textarea{border-radius:12px;background:#1f272c;border:0;min-height:112px;padding:20px;font-size:16px}
+.td .save-row{font-size:14px}
+.td .gt{font:500 18px/26px Inter,system-ui,sans-serif;margin-bottom:12px}
+.td .card p.rs{font:500 16px/23px Inter,system-ui,sans-serif;color:#78ce9f;margin-bottom:10px}
+.td .timeline{gap:16px}.td .timeline li{font-size:16px;line-height:23px}.td .timeline time{font-size:14px;line-height:20px}
+.td .stack .btn.block{height:47px;min-height:47px;padding:0}
+.td .tt{margin:14px 0 24px}.td .meta-line{margin-bottom:28px}.td .desc h3{margin-bottom:20px}.td .desc p{margin-bottom:14px}
+
+/* ---- articles hub per Figma ---- */
+.hub{gap:31px}
+.hub a.card{min-height:270px;padding:20px}
+.hub .n{font:500 40px/48px Inter,system-ui,sans-serif;margin-bottom:20px}
+.hub .head{gap:14px;margin-bottom:22px;min-height:48px}
+.hub .head svg{width:auto;height:44px;max-width:48px;flex:none}
+.hub .head h3{font:500 30px/36px Inter,system-ui,sans-serif;margin:0}
+.hub p{font:400 24px/29px Inter,system-ui,sans-serif;color:#b7b7b7}
+
+/* ---- create guide article per Figma ---- */
+.ga .crumb{font-size:16px;color:#b7b7b7;white-space:pre}
+.ga .page-head h2{font-size:48px;font-weight:500}
+.ga .cols-main{gap:26px}
+.ga .cols-main>section.card{padding:28px}.ga .cols-main>aside .card{padding:24px}
+.ga .cols-main>section.card h3.xl{font-size:32px}
+.ga .field label.sm{font:500 16px/23px Inter,system-ui,sans-serif;color:#b7b7b7;margin-bottom:10px}
+.ga .field input,.ga .field select{border-radius:12px;background:#232b2d;border:1px solid #4a5352;height:60px;font-size:18px;color:#fffefe}
+.ga #gt{font-size:26px;font-weight:500;height:72px}
+.ga .field select{height:53px;font-size:16px}
+.ga .rte{border-radius:12px;background:#232b2d;border-color:#4a5352}
+.ga .rte-bar{padding:8px 18px;gap:12px;border-bottom:0}.ga .rte-bar button{font-size:15px;padding:0 6px;min-height:25px}.ga .rte-bar button b{font-size:17px}
+.ga .rte-body{min-height:280px;padding:10px 22px}
+.ga .cols-main>aside h3{font-size:22px;font-weight:500;margin-bottom:16px}.ga .cols-main>aside .card:first-child h3{font-size:24px}.ga .cols-main>aside .card:last-child h3{font-size:20px}
+.ga .check{gap:16px;font-size:16px}.ga .check li:before{font-size:18px}
+.ga .note{background:#232b2d;padding:16px;border-radius:12px}.ga .note b{font-size:17px}.ga .note p{font-size:15px}
+.ga .kvrow b{font-size:14px;font-weight:500}.ga .kvrow span{font-size:16px}
+.ga .field input,.ga .field select{padding-top:0;padding-bottom:0}
+.ga #gt::placeholder{font-size:18px;font-weight:400}
+.rte-bar button[data-c=link]{color:#76ce98 !important;font-weight:500}
+
+/* ---- review article per Figma ---- */
+.rvw .cols-main{gap:24px}
+.rvw .cols-main>section.card{padding:30px}.rvw .cols-main>aside .card{padding:24px}
+.rvw .cols-main>section h2{font-size:32px !important;font-weight:500;margin:34px 0 16px !important}
+.rvw .cols-main>section>p{font-size:16px !important;margin-bottom:16px !important}
+.rvw .cols-main>aside h3{font-size:24px !important;font-weight:500;margin-bottom:16px}.rvw .cols-main>aside .card:last-child h3{font-size:22px !important}
+.rvw .kv b{font-size:18px;font-weight:400}.rvw .kv span{font-size:16px}
+.rvw #fn>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rvw #rv{border-radius:12px;background:#232b2d;border:1px solid #4a5352;min-height:150px;padding:16px;font-size:16px}
+.rvw aside .btn.block{height:53px}
+.rvw aside .card:last-child b{font-weight:400}.rvw aside .card:last-child div>b{font-size:18px}.rvw aside .card:last-child p{font-size:15px}
+.rvw .page-head .btn{background:#78ce9f;border-color:#78ce9f}
+.rvw aside .btn.block{width:100%}
+.rvw aside .btn.danger.block{background:#ff8585}

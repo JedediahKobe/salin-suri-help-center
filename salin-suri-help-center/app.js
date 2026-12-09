@@ -46,7 +46,10 @@
   function dashboard() {
     view.classList.add('dash');
     const c = s => tickets.filter(t => t.status === s).length;
-    const stat = (l, n) => `<div class="card stat"><div class="row"><span>${l}</span></div><div class="num">${n}</div></div>`;
+    const DAY = 864e5, nowMs = Date.now();
+    const trend = f => { const cur = tickets.filter(t => f(t) && nowMs - (t._created || 0) < 30 * DAY).length, prev = tickets.filter(t => f(t) && nowMs - (t._created || 0) >= 30 * DAY && nowMs - (t._created || 0) < 60 * DAY).length;
+      return prev ? Math.round((cur - prev) / prev * 100) : cur ? 100 : 0; };
+    const stat = (l, n, f) => { const d = trend(f), up = d >= 0; return `<div class="card stat"><div class="row"><span>${l}</span><b>${up ? '+' : ''}${d}%</b></div><div class="num">${n}<svg viewBox="0 0 20 28" aria-hidden="true">${up ? '<path d="M10 27V2M2 10l8-8 8 8"/>' : '<path d="M10 1v25M2 18l8 8 8-8"/>'}</svg></div></div>`; };
     const CN = ['Device Connection', 'Sensors and Readings', 'Filtration System', 'Hardware issue', 'Application issue', 'Other'];
     const norm = x => (x || '').toLowerCase().replace(/&/g, 'and').trim();
     const cats = CN.map(n => [n, tickets.filter(t => norm(t.cat) === norm(n)).length]);
@@ -57,7 +60,7 @@
     const axis = m => `<div class="axis"><span></span><div>${[...new Set([1 / 8, 1 / 4, 1 / 2, 1].map(f => Math.max(1, Math.round(m * f))))].map(v => `<span>${v}</span>`).join('')}</div></div>`;
     const top3 = (title, rows, empty) => { const m = Math.max(1, ...rows.map(r => r[1])); return `<section class="card top3"><h3 class="xl">${title}</h3>${rows.length ? `<div class="bars">${rows.map(([n, v]) => `<div class="bar"><span>${esc(n)}</span><i style="width:${Math.max(v / m * 100, 9)}%" title="${v}"></i></div>`).join('')}</div>${axis(m)}` : `<p class="hint" style="font-size:16px">${empty}</p>`}</section>`; };
     view.innerHTML = `
-      <div class="grid cols-4">${stat('Total Tickets', tickets.length)}${stat('Pending Tickets', c('Pending'))}${stat('In Progress Tickets', c('In Progress'))}${stat('Resolved Tickets', c('Resolved'))}</div>
+      <div class="grid cols-4">${stat('Total Tickets', tickets.length, () => true)}${stat('Pending Tickets', c('Pending'), t => t.status === 'Pending')}${stat('In Progress Tickets', c('In Progress'), t => t.status === 'In Progress')}${stat('Resolved Tickets', c('Resolved'), t => t.status === 'Resolved')}</div>
       <div class="grid" id="dash-cols">
         <section class="card"><div class="page-head" style="margin-bottom:8px"><h3 class="xl" style="margin:0">Recent Ticket</h3><a class="link" href="#/tickets">See all tickets →</a></div>
           <div class="scroll"><table class="table"><thead><tr><th>Ticket No.</th><th>Category</th><th>Date Created</th><th>Status</th></tr></thead><tbody>
@@ -77,6 +80,7 @@
     let rows = tickets.filter(t => (!tState.status || t.status === tState.status) &&
       (!tState.q || [t.no, t.created, t.status, t.respondent].join(' ').toLowerCase().includes(tState.q.toLowerCase())));
     rows.sort((a, b) => (tState.sort === 'new' ? 1 : -1) * (parseInt(b.id) - parseInt(a.id)));
+    view.classList.add('tkl');
     const pages = Math.max(1, Math.ceil(rows.length / per)); tState.page = Math.min(tState.page, pages);
     const slice = rows.slice((tState.page - 1) * per, tState.page * per);
     view.innerHTML = `
@@ -84,7 +88,7 @@
       <div class="tools"><div class="search"><svg viewBox="0 0 18 18"><circle cx="8" cy="8" r="6"/><path d="m13 13 4 4"/></svg><input id="tq" placeholder="Search ticket number, date, status, respondent" value="${esc(tState.q)}" aria-label="Search tickets"></div>
         <select id="ts" aria-label="Status"><option value="">Status</option>${['Pending', 'In Progress', 'Resolved'].map(s => `<option ${tState.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
         <select id="to" aria-label="Sort"><option value="new">Newest First</option><option value="old" ${tState.sort === 'old' ? 'selected' : ''}>Oldest First</option></select></div>
-      <section class="card"><div class="scroll"><table class="table"><thead><tr><th>Ticket No.</th><th>Category</th><th>Date Created</th><th>Status</th><th>Respondent</th><th>Date Resolved</th></tr></thead><tbody>
+      <section class="card tk"><div class="scroll"><table class="table"><thead><tr><th>Ticket No.</th><th>Category</th><th>Date Created</th><th>Status</th><th>Respondent</th><th>Date Resolved</th></tr></thead><tbody>
       ${slice.map(t => `<tr class="click" data-go="#/tickets/${t.id}"><td>${t.no}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td><td>${badge(t.status)}</td><td>${esc(t.respondent || '--')}</td><td>${esc(t.resolved || '--')}</td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No tickets match your search.</td></tr>'}</tbody></table></div></section>
       <div class="pager"><span>Showing ${rows.length ? (tState.page - 1) * per + 1 : 0}–${Math.min(tState.page * per, rows.length)} of ${rows.length} tickets</span>
         <div><button data-p="1" ${tState.page === 1 ? 'disabled' : ''}>First</button><button data-p="${tState.page - 1}" ${tState.page === 1 ? 'disabled' : ''}>Previous</button>
@@ -101,10 +105,10 @@
     const t = T(id); if (!t) return notFound();
     const st = t.status, resolved = st === 'Resolved';
     const label = resolved ? 'Resolved' : t.reopened && st === 'In Progress' ? 'Reopened' : st;
-    const guideCard = `<section class="card"><h3>Related guide</h3><p style="font-size:20px;font-weight:500;margin-bottom:12px">Reconnect your Salin-Suri device</p><p style="color:var(--muted);margin-bottom:18px;line-height:1.4">Share connection troubleshooting steps with the requester.</p><a class="btn block" href="#/articles/a1/view-live">View guide</a></section>`;
+    const guideCard = `<section class="card"><h3>Related guide</h3><p class="gt">Reconnect your Salin-Suri device</p><p style="color:var(--muted);margin-bottom:18px;line-height:1.4">Share connection troubleshooting steps with the requester.</p><a class="btn block ${st === 'Pending' && !t.respondent ? 'primary' : ''}" href="#/articles/a1/view-live">View guide</a></section>`;
     const locked = !isSA() && !!t.respondent && !mine(t);
     const actions = locked ? `<div class="btn block" style="cursor:default">Assigned to ${esc(t.respondent)}</div>` : st === 'Pending' && !t.respondent
-      ? `<button class="btn primary block" data-act="start">Start progress</button><button class="btn block" data-act="assign">Assign to me</button>`
+      ? `<button class="btn block" data-act="assign">Assign to me</button><button class="btn primary block" data-act="start">Start progress</button>`
       : st === 'Pending'
         ? `<div class="btn block" style="cursor:default">Assigned to ${esc(t.respondent)}</div><button class="btn primary block" data-act="start">Start progress</button>`
         : resolved
@@ -117,17 +121,18 @@
     view.innerHTML = `${crumb([['Tickets', '#/tickets'], [t.no, ''], ...(st === 'Pending' ? [] : [[label, '']])])}
       <div class="page-head"><h2>${t.status === 'Pending' ? 'Ticket details' : resolved ? 'Ticket resolved' : t.reopened ? 'Ticket reopened' : 'Ticket in progress'}</h2><a class="btn primary" href="#/tickets">Back to tickets</a></div>
       <div class="grid cols-main"><div class="stack">
-        <section class="card"><div class="page-head" style="margin-bottom:10px"><b style="letter-spacing:.04em">TICKET ${t.no}</b>${badge(label === 'Reopened' ? 'In Progress' : st).replace('>' + (label === 'Reopened' ? 'In Progress' : st), '>' + label)}</div>
-          <h3 class="xl" style="font-size:34px">${esc(t.title)}</h3><p class="meta-line">${esc(t.cat)}  •  Created ${esc(t.created.replace(' ', ' at '))}</p>
+        <section class="card"><div class="page-head" style="margin-bottom:10px"><b class="tk-no">TICKET ${t.no}</b>${badge(label === 'Reopened' ? 'In Progress' : st).replace('>' + (label === 'Reopened' ? 'In Progress' : st), '>' + label)}</div>
+          <h3 class="xl tt">${esc(t.title)}</h3><p class="meta-line">${esc(t.cat)}  •  Created ${esc(t.created.replace(' ', ' at '))}</p>
           <div class="desc"><h3>Description</h3>${t.desc.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>
         <section class="card"><div class="page-head" style="margin-bottom:16px"><h3 class="xl" style="margin:0">Conversation</h3><span style="color:var(--muted)">${t.messages.length} message${t.messages.length > 1 ? 's' : ''}</span></div>
           ${t.messages.map(m => `<div class="msg ${m.sys ? 'sys' : m.who.includes('Support') ? 'staff' : ''}"><div class="meta"><span>${esc(m.who)}</span><time>${esc(m.at)}</time></div><p>${esc(m.text)}</p></div>`).join('')}${composer}</section>
-        ${resolved && t.resolution ? `<section class="card"><h3 class="xl">Resolution summary</h3><p style="font-size:20px;font-weight:500;margin-bottom:10px">${esc(t.resolution.title)}</p><p style="color:var(--muted);line-height:1.5;margin-bottom:14px">${esc(t.resolution.summary)}</p><small style="color:var(--muted)">Resolved by ${esc(t.respondent)} · ${esc(t.resolved)}</small></section>` : ''}
+        ${resolved && t.resolution ? `<section class="card"><h3 class="xl">Resolution summary</h3><p class="rs">${esc(t.resolution.title)}</p><p style="color:var(--muted);line-height:1.5;margin-bottom:14px">${esc(t.resolution.summary)}</p><small style="color:var(--muted)">Resolved by ${esc(t.respondent)} · ${esc(t.resolved)}</small></section>` : ''}
       </div><div class="stack">
-        <section class="card"><h3 class="xl" style="font-size:28px">Ticket information</h3>${kv('Category', t.cat)}${kv('Date created', t.created)}${kv('Respondent', t.respondent || 'Unassigned')}${kv(t.reopened ? 'Previously resolved' : 'Date resolved', t.resolved || 'Not resolved')}${t.reopenAt ? kv('Reopened on', t.reopenAt) : ''}<div class="stack" style="gap:12px">${actions}</div></section>
+        <section class="card"><h3 class="xl h24">Ticket information</h3>${kv('Category', t.cat)}${kv('Date created', t.created)}${kv('Respondent', t.respondent || 'Unassigned')}${kv(t.reopened ? 'Previously resolved' : 'Date resolved', t.resolved || 'Not resolved')}${t.reopenAt ? kv('Reopened on', t.reopenAt) : ''}<div class="stack" style="gap:12px">${actions}</div></section>
         ${guideCard}
-        <section class="card"><h3 class="xl" style="font-size:28px">Activity</h3><ul class="timeline">${[...t.activity].reverse().map(a => `<li><time>${esc(a.at)}</time>${esc(a.text)}</li>`).join('')}</ul>${st === 'Pending' && !t.respondent ? '<p class="hint" style="margin-top:14px">Waiting for a respondent to pick up this ticket.</p>' : ''}</section>
+        <section class="card"><h3 class="xl h22">Activity</h3><ul class="timeline">${[...t.activity].reverse().map(a => `<li><time>${esc(a.at)}</time>${esc(a.text)}</li>`).join('')}</ul>${st === 'Pending' && !t.respondent ? '<p class="hint" style="margin-top:14px">Waiting for a respondent to pick up this ticket.</p>' : ''}</section>
       </div></div>`;
+    view.classList.add('td');
     view.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const a = b.dataset.act;
       if (a === 'assign') { Store.log(`Assigned ticket #${t.no}`, 'Ticket'); claim(t); t.activity.push({ at: now(), text: `${ME} assigned the ticket` }); toast('Ticket assigned to you'); ticketDetail(id); }
@@ -187,13 +192,13 @@
 
   /* ---------- Articles hub & lists ---------- */
   const ico = {
-    pending: '<svg viewBox="0 0 40 40"><path d="M14 8h-4v26h10M26 8h4v8"/><rect x="14" y="5" width="12" height="6" rx="2"/><circle cx="28" cy="29" r="7"/><path d="M28 25v4l3 2"/></svg>',
-    draft: '<svg viewBox="0 0 40 40"><path d="M8 6h18l6 6v22H8zM26 6v6h6M14 20h12M14 26h12"/></svg>',
-    mine: '<svg viewBox="0 0 40 40"><path d="M8 6h18l6 6v22H8zM26 6v6h6"/><path d="m14 24 4 4 8-9"/></svg>',
-    pub: '<svg viewBox="0 0 40 40"><path d="M8 6h18l6 6v22H8z"/><circle cx="20" cy="22" r="5"/></svg>',
-    guide: '<svg viewBox="0 0 44 36"><path d="M22 8c-4-3-12-4-18-4v26c6 0 14 1 18 4 4-3 12-4 18-4V4c-6 0-14 1-18 4zM22 8v26"/></svg>',
-    arch: '<svg viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="8"/><path d="M8 15v18h24V15M16 22h8"/></svg>',
-    del: '<svg viewBox="0 0 40 40"><path d="M8 11h24M15 11V7h10v4M11 11l2 24h14l2-24M17 18v11M23 18v11"/></svg>'
+    pending: "<svg viewBox=\"0 0 40 46\" fill=\"#76CE98\" stroke=\"none\"><path d=\"M28.88 24.09C22.75 24.09 17.77 29.00 17.77 35.04C17.77 41.09 22.75 46 28.88 46C35.02 46 40 41.09 40 35.04C40 29.00 35.02 24.09 28.88 24.09ZM32.55 40.19L27.77 35.48V28.47H30V34.58L34.11 38.64L32.55 40.19ZM31.11 4.38H24.04C23.11 1.84 20.66 0 17.77 0C14.88 0 12.44 1.84 11.51 4.38H4.44C2 4.38 0 6.35 0 8.76V41.61C0 44.02 2 46 4.44 46H18.02C16.70 44.74 15.63 43.25 14.86 41.61H4.44V8.76H8.88V15.33H26.66V8.76H31.11V19.88C32.68 20.10 34.17 20.56 35.55 21.20V8.76C35.55 6.35 33.55 4.38 31.11 4.38ZM17.77 8.76C16.55 8.76 15.55 7.77 15.55 6.57C15.55 5.36 16.55 4.38 17.77 4.38C19 4.38 20 5.36 20 6.57C20 7.77 19 8.76 17.77 8.76Z\"/></svg>",
+    draft: "<svg viewBox=\"0 0 39 44\" fill=\"none\" stroke=\"#76CE98\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17.0076 42.4846H7.03845C5.56956 42.4846 4.16083 41.9011 3.12217 40.8624C2.08351 39.8238 1.5 38.415 1.5 36.9462V7.03846C1.5 5.56957 2.08351 4.16084 3.12217 3.12218C4.16083 2.08351 5.56956 1.5 7.03845 1.5H21.4384L33.623 13.6846V21.4385\"/><path d=\"M21.4385 1.5V9.25385C21.4385 10.429 21.9053 11.5559 22.7362 12.3869C23.5672 13.2178 24.6941 13.6846 25.8692 13.6846H33.6231M9.25391 22.5462H18.1154M22.5462 42.4846L23.6539 37.5L33.0692 28.0846C33.6025 27.6847 34.2621 27.4905 34.9271 27.5377C35.592 27.585 36.2175 27.8705 36.6889 28.3419C37.1602 28.8132 37.4458 29.4388 37.493 30.1037C37.5403 30.7686 37.3461 31.4283 36.9461 31.9615L27.5308 41.3769L22.5462 42.4846Z\"/></svg>",
+    mine: "<svg viewBox=\"0 0 39 44\" fill=\"none\" stroke=\"#76CE98\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M17.0076 42.4846H7.03845C5.56956 42.4846 4.16083 41.9011 3.12217 40.8624C2.08351 39.8238 1.5 38.415 1.5 36.9462V7.03846C1.5 5.56957 2.08351 4.16084 3.12217 3.12218C4.16083 2.08351 5.56956 1.5 7.03845 1.5H21.4384L33.623 13.6846V21.4385\"/><path d=\"M21.4385 1.5V9.25385C21.4385 10.429 21.9053 11.5559 22.7362 12.3869C23.5672 13.2178 24.6941 13.6846 25.8692 13.6846H33.6231M9.25391 22.5462H18.1154M22.5462 42.4846L23.6539 37.5L33.0692 28.0846C33.6025 27.6847 34.2621 27.4905 34.9271 27.5377C35.592 27.585 36.2175 27.8705 36.6889 28.3419C37.1602 28.8132 37.4458 29.4388 37.493 30.1037C37.5403 30.7686 37.3461 31.4283 36.9461 31.9615L27.5308 41.3769L22.5462 42.4846Z\"/></svg>",
+    pub: "<svg viewBox=\"0 0 40 48\" fill=\"none\" stroke=\"#76CE98\" stroke-width=\"3\" stroke-miterlimit=\"3.5\" stroke-linecap=\"square\"><path d=\"M22.7461 37.5L27.4674 42.2213L37.5002 32.1885\"/><path d=\"M22.7459 1.5V13.3033H34.5492M23.5556 46.3525H6.22131C3.5 46.3525 1.5 44.3 1.5 41.6311V6.22131C1.5 3.5 3.5 1.5 6.22131 1.5H22.7459L34.5492 13.3033V28.14M9.76229 22.7459H26.2869M9.76229 32.1885H18.0246\"/></svg>",
+    guide: "<svg viewBox=\"0 0 44 36\" fill=\"#76CE98\" stroke=\"none\"><path d=\"M2.75 5.30C5.18 4.29 8.67 3.19 12.06 2.85C15.72 2.48 18.82 3.02 20.62 4.92V31.69C18.05 30.23 14.79 30.03 11.78 30.34C8.54 30.67 5.27 31.60 2.75 32.56V5.30ZM23.37 4.92C25.17 3.02 28.27 2.48 31.93 2.85C35.32 3.19 38.81 4.29 41.25 5.30V32.56C38.72 31.60 35.45 30.66 32.21 30.34C29.20 30.03 25.94 30.23 23.37 31.69V4.92ZM22 2.43C19.29 0.11 15.36 -0.23 11.78 0.12C7.62 0.54 3.42 1.96 0.80 3.15C0.56 3.26 0.36 3.44 0.21 3.66C0.07 3.88 7.30e-05 4.14 0 4.40L0 34.62C6.36e-05 34.85 0.05 35.08 0.16 35.28C0.27 35.48 0.43 35.65 0.63 35.78C0.82 35.90 1.04 35.97 1.27 35.99C1.50 36.01 1.73 35.97 1.94 35.87C4.36 34.77 8.27 33.45 12.06 33.07C15.93 32.68 19.18 33.31 20.92 35.48C21.05 35.64 21.21 35.77 21.40 35.86C21.59 35.95 21.79 35.99 22 35.99C22.20 35.99 22.40 35.95 22.59 35.86C22.78 35.77 22.94 35.64 23.07 35.48C24.81 33.31 28.06 32.68 31.93 33.07C35.72 33.45 39.63 34.77 42.05 35.87C42.26 35.97 42.49 36.01 42.72 35.99C42.95 35.97 43.17 35.90 43.36 35.78C43.56 35.65 43.72 35.48 43.83 35.28C43.94 35.08 43.99 34.85 44 34.62V4.40C43.99 4.14 43.92 3.88 43.78 3.66C43.63 3.44 43.43 3.26 43.19 3.15C40.57 1.96 36.37 0.54 32.21 0.12C28.63 -0.23 24.70 0.11 22 2.43Z\"/></svg>",
+    arch: "<svg viewBox=\"0 0 36 32\" fill=\"#76CE98\" stroke=\"none\"><path d=\"M0 2.28C0 1.67 0.23 1.09 0.65 0.66C1.08 0.24 1.65 0 2.25 0H33.75C34.34 0 34.91 0.24 35.34 0.66C35.76 1.09 36 1.67 36 2.28V6.85C36 7.46 35.76 8.04 35.34 8.47C34.91 8.90 34.34 9.14 33.75 9.14V26.28C33.75 27.80 33.15 29.25 32.10 30.32C31.04 31.39 29.61 32 28.12 32H7.87C6.38 32 4.95 31.39 3.89 30.32C2.84 29.25 2.25 27.80 2.25 26.28V9.14C1.65 9.14 1.08 8.90 0.65 8.47C0.23 8.04 0 7.46 0 6.85V2.28ZM4.5 9.14V26.28C4.5 27.19 4.85 28.06 5.48 28.71C6.12 29.35 6.97 29.71 7.87 29.71H28.12C29.02 29.71 29.87 29.35 30.51 28.71C31.14 28.06 31.5 27.19 31.5 26.28V9.14H4.5ZM33.75 2.28H2.25V6.85H33.75V2.28ZM11.25 14.85C11.25 14.55 11.36 14.26 11.57 14.04C11.79 13.83 12.07 13.71 12.37 13.71H23.62C23.92 13.71 24.20 13.83 24.42 14.04C24.63 14.26 24.75 14.55 24.75 14.85C24.75 15.16 24.63 15.45 24.42 15.66C24.20 15.87 23.92 16 23.62 16H12.37C12.07 16 11.79 15.87 11.57 15.66C11.36 15.45 11.25 15.16 11.25 14.85Z\"/></svg>",
+    del: "<svg viewBox=\"0 0 48 48\" fill=\"#76CE98\" stroke=\"none\"><path d=\"M16.875 8.625H16.5C16.7063 8.625 16.875 8.45625 16.875 8.25V8.625ZM16.875 8.625H31.125V8.25C31.125 8.45625 31.2938 8.625 31.5 8.625H31.125V12H34.5V8.25C34.5 6.59531 33.1547 5.25 31.5 5.25H16.5C14.8453 5.25 13.5 6.59531 13.5 8.25V12H16.875V8.625ZM40.5 12H7.5C6.67031 12 6 12.6703 6 13.5V15C6 15.2063 6.16875 15.375 6.375 15.375H9.20625L10.3641 39.8906C10.4391 41.4891 11.7609 42.75 13.3594 42.75H34.6406C36.2437 42.75 37.5609 41.4938 37.6359 39.8906L38.7937 15.375H41.625C41.8312 15.375 42 15.2063 42 15V13.5C42 12.6703 41.3297 12 40.5 12ZM34.2797 39.375H13.7203L12.5859 15.375H35.4141L34.2797 39.375Z\"/></svg>"
   };
   const HUB = [
     ['Pending Articles', 'pending', ico.pending, 'This module contains guide articles that are waiting to be approved by the super admin', 'pending'],
@@ -213,7 +218,7 @@
   function articlesHub() {
     const n = k => articles.filter(kf(k)).length;
     view.innerHTML = `
-      <div class="hub">${hubList().map(([name, , svg, d, k]) => `<a class="card" href="#/articles/list/${k}"><div class="head">${svg}<h3>${name}</h3></div><div class="n">${n(k)} article${n(k) === 1 ? '' : 's'}</div><p>${d}</p></a>`).join('')}</div>`;
+      <div class="hub">${hubList().map(([name, , svg, d, k]) => `<a class="card" href="#/articles/list/${k}"><div class="n">${n(k)} article${n(k) === 1 ? '' : 's'}</div><div class="head">${svg}<h3>${name}</h3></div><p>${d}</p></a>`).join('')}</div>`;
   }
   const lState = { q: '', cat: '', sort: 'new', page: 1 };
   function articleList(kind) {
@@ -312,19 +317,23 @@
     const pub = a.status === 'published';
     const body = `<section class="card"><div class="tag-row"><span>${esc(a.cat)}</span><span>Guide article</span></div><h2 style="font-size:40px;margin-bottom:14px">${esc(a.title)}</h2><p style="color:var(--muted);font-size:20px;margin-bottom:24px">${esc(a.desc)}</p><div class="article-body">${a.body}</div></section>`;
     let side;
-    if (pub) side = `<section class="card"><h3 class="xl" style="font-size:28px">Publication details</h3>${kv('Status', 'Published')}${kv('Visibility', 'Visible to all users')}${kv('Category', a.cat)}${kv('Published', a.publishedAt || 'Just now')}<div class="stack" style="gap:12px"><button class="btn block" id="ed">Edit article</button><a class="btn primary block" href="#/articles/${a.id}/view-live">View live article</a></div><p class="hint" style="margin-top:14px">Edits can be reviewed before updating the live guide.</p></section>
-      <section class="card"><h3 class="xl" style="font-size:28px">Manage availability</h3><p style="color:var(--muted);line-height:1.5;margin-bottom:16px">Unpublish this guide to hide it from users and move it back to drafts.</p><button class="btn danger" id="up">Unpublish article</button></section>`;
+    if (pub) side = `<section class="card"><h3 class="xl" style="font-size:28px">Publication details</h3>${kv('Status', 'Published')}${kv('Author', a._authorName || '--')}${kv('Visibility', 'Visible to all users')}${kv('Category', a.cat)}${kv('Published', a.publishedAt || 'Just now')}<div class="stack" style="gap:12px"><button class="btn block" id="ed">Edit article</button><a class="btn primary block" href="#/articles/${a.id}/view-live">View live article</a></div><p class="hint" style="margin-top:14px">Edits can be reviewed before updating the live guide.</p></section>
+      <section class="card"><h3 class="xl" style="font-size:28px">Manage availability</h3><p style="color:var(--muted);line-height:1.5;margin-bottom:16px">Unpublish this guide to hide it from users and move it back to drafts.</p><div class="stack" style="gap:12px"><button class="btn block" id="ar">Archive Article</button><button class="btn block" id="de">Delete Article</button><button class="btn danger block" id="up">Unpublish article</button></div></section>`;
     else side = `<section class="card"><h3 class="xl" style="font-size:28px">Submission details</h3>${kv('Status', ART_LABEL[a.status])}${kv('Category', a.cat)}${kv('Visibility', 'Not visible to users')}<h4 style="font-size:22px;margin:18px 0 8px;font-weight:500">What happens next?</h4><p style="color:var(--muted);line-height:1.5;margin-bottom:18px">A reviewer checks your guide and either publishes it or requests changes.</p><a class="btn block" href="#/articles/list/mine">Go to My Articles</a>${a.status === 'review' && isSA() ? `<a class="btn primary block" style="margin-top:12px" href="#/articles/${a.id}/review">Open as reviewer</a>` : ''}</section>`;
     if (live) { view.innerHTML = `${crumb([['Guide Articles', '#/articles/list/guide'], [a.cat, '']])}<div class="page-head"><h2>Help guide</h2>${back('Back', 'javascript:history.back()')}</div>${body}`; return; }
+    view.classList.add('ga', 'rvw');
     view.innerHTML = `${pub ? crumb([['Guide Articles', '#/articles/list/guide'], ['Published Articles', '#/articles/list/published'], ['Article', '']]) : crumb([['Articles', '#/articles'], ['My Articles', '#/articles/list/mine'], ['Submitted for review', '']])}
       <div class="page-head"><h2>${pub ? 'Published article' : 'Submitted for review'}</h2>${back('Back to articles', '#/articles/list/' + (pub ? 'published' : 'mine'))}</div><div class="grid cols-main">${body}<aside class="stack">${side}</aside></div>`;
     if (!isSA()) { const e0 = $('#ed'); if (e0) e0.remove(); const u0 = $('#up'); if (u0) u0.closest('section').remove(); }
     const ed = $('#ed'); if (ed) ed.onclick = () => { a.status = 'draft'; a.edited = now(); toast('Article moved back to drafts for editing'); location.hash = `#/articles/${a.id}/edit`; };
+    const ar = $('#ar'); if (ar) ar.onclick = () => { Store.log(`Archived an article (${a.title})`, 'Article'); a.status = 'archived'; a.edited = now(); toast('Article archived'); location.hash = '#/articles/list/archived'; };
+    const de = $('#de'); if (de) de.onclick = () => openModal(`<h3>Delete this article?</h3><p>Users will no longer see it. It moves to Deleted Articles.</p><div class="target"><b>${esc(a.title)}</b><span>${esc(a.cat)}  ·  Published</span></div><div class="actions"><button class="btn" data-x>Cancel</button><button class="btn danger" data-ok>Delete Article</button></div>`, (r, close) => { $('[data-x]', r).onclick = close; $('[data-ok]', r).onclick = () => { close(); Store.log(`Deleted an article (${a.title})`, 'Article'); a.status = 'deleted'; a.edited = now(); toast('Article deleted'); location.hash = '#/articles/list/deleted'; }; });
     const up = $('#up'); if (up) up.onclick = () => openModal(`<h3>Unpublish this guide?</h3><p>Users will no longer see it. It moves back to drafts.</p><div class="target"><b>${esc(a.title)}</b><span>${esc(a.cat)}  ·  Published</span></div><div class="actions"><button class="btn" data-x>Cancel</button><button class="btn danger" data-ok>Unpublish article</button></div>`, (r, close) => { $('[data-x]', r).onclick = close; $('[data-ok]', r).onclick = () => { close(); a.status = 'draft'; a.edited = now(); toast('Article unpublished'); location.hash = '#/articles/list/drafts'; }; });
   }
   function review(id) {
     const a = A(id); if (!a) return notFound();
     if (!isSA() || a.status !== 'review') return location.hash = `#/articles/${id}/view`;
+    view.classList.add('ga', 'rvw');
     view.innerHTML = `${crumb([['Guide Articles', '#/articles/list/guide'], ['Review', '']])}
       <div class="page-head"><h2>Review article</h2><a class="btn primary" href="#/articles">Back to articles</a></div>
       <div class="grid cols-main"><section class="card"><div class="tag-row"><span>${esc(a.cat)}</span><span>Guide article</span></div><h2 style="font-size:40px;margin-bottom:14px">${esc(a.title)}</h2><p style="color:var(--muted);font-size:20px;margin-bottom:24px">${esc(a.desc)}</p><div class="article-body">${a.body}</div></section>
@@ -338,6 +347,7 @@
   /* ---------- Super Admin: Create guide article ---------- */
   function guideCreate() {
     let cur = null, state = 'Not saved yet', cls = '';
+    view.classList.add('ga');
     view.innerHTML = `${crumb([['Guide Articles', '#/articles/list/guide'], ['Create article', '']])}
       <div class="page-head"><h2>Create guide article</h2><button class="btn primary" id="gs">Submit article</button></div>
       <div class="grid cols-main"><section class="card"><div class="page-head" style="margin-bottom:16px"><h3 class="xl" style="margin:0">Article content</h3><span class="status-line" id="gst" aria-live="polite">Not saved yet</span></div>
@@ -346,8 +356,8 @@
         <div class="field" id="gfb"><label class="sm">Guide content</label><div class="rte"><div class="rte-bar" role="toolbar"><button type="button" data-c="bold"><b>B</b></button><button type="button" data-c="italic"><i>I</i></button><button type="button" data-c="insertUnorderedList">• List</button><button type="button" data-c="insertOrderedList">1. List</button><button type="button" data-c="link" style="color:var(--accent)">Link</button></div>
           <div class="rte-body" id="gb" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your guide here. Include clear troubleshooting steps and a next step if the problem continues."></div></div><div class="err" hidden>Add guide content with troubleshooting steps.</div></div>
         <div class="save-row"><span>Changes are saved as a draft.</span><button class="btn primary" id="gv" style="min-width:180px">Save draft</button></div></section>
-      <aside class="stack"><section class="card"><h3>Before you publish</h3><ul class="check" id="gck"></ul><div class="note"><b>Review the user experience</b><p>Use Preview to check how this guide will appear to users before publishing.</p></div></section>
-        <section class="card"><h3>Article settings</h3><div class="kv kvrow"><span>Status</span><b style="color:var(--accent);font-size:16px">Draft</b></div><div class="field" id="gfc"><label class="sm" for="gc">Category</label><select id="gc"><option value="">Select a category</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select><div class="err" hidden>Choose a category.</div></div><div class="kv"><span>Visibility</span><b>Visible to users after publishing</b></div><p class="hint">Drafts are only visible to the support team.</p></section>
+      <aside class="stack"><section class="card"><h3>Article settings</h3><div class="kv kvrow"><span>Status</span><b style="color:var(--accent);font-size:16px">Draft</b></div><div class="field" id="gfc"><label class="sm" for="gc">Category</label><select id="gc"><option value="">Select a category</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select><div class="err" hidden>Choose a category.</div></div><div class="kv"><span>Visibility</span><b>Visible to users after publishing</b></div><p class="hint">Drafts are only visible to the support team.</p></section>
+        <section class="card"><h3>Before you publish</h3><ul class="check" id="gck"></ul><div class="note"><b>Review the user experience</b><p>Use Preview to check how this guide will appear to users before publishing.</p></div></section>
         <section class="card"><h3>Made for faster support</h3><p style="color:var(--muted);line-height:1.5;margin-bottom:14px">A clear connection guide can help users troubleshoot before opening a ticket.</p><a class="link" href="#/articles/list/published" style="font-size:14px">Guide Articles → Published Articles</a></section></aside></div>`;
     const read = () => ({ title: $('#gt').value.trim(), desc: $('#gd').value.trim(), cat: $('#gc').value, body: $('#gb').innerHTML.trim() });
     const render = () => { const s_ = $('#gst'); s_.textContent = state; s_.className = 'status-line ' + cls; const v = read();
@@ -415,6 +425,8 @@
         <hr><h3>Role &amp; access</h3><p class="hl">Choose the level of access this admin needs.</p>
         <div class="roles" id="rc">${roleCards(edit ? user.role : 'admin')}</div>${self ? '<p class="hl">You can’t change your own role.</p>' : ''}
         <div class="form-foot">${edit ? '<span>Changes are not applied until you save.</span>' : ''}<a class="btn cancel" href="${edit ? '#/settings/admins/' + user.uid : '#/settings/admins'}">Cancel</a><button class="btn primary" id="sv" type="submit">${edit ? 'Save changes' : 'Create account'}</button></div></form>`;
+    if (!edit) { let touched = false; $('#fe').addEventListener('input', () => { touched = true; });
+      $('#fn').addEventListener('input', e => { if (touched) return; const slug = e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); $('#fe').value = slug ? slug + '@salin-suri.app' : ''; }); }
     if (self) view.querySelectorAll('[name=role]').forEach(r => r.disabled = true);
     view.querySelectorAll('[name=role]').forEach(r => r.onchange = () => view.querySelectorAll('.role-card').forEach(c => c.classList.toggle('on', c.querySelector('input').checked)));
     $('#af').onsubmit = e => {
@@ -468,7 +480,7 @@
     try { routeInner(); } catch (e) { console.error(e); view.innerHTML = `<div class="empty"><h3>Something went wrong</h3><p>${esc(e.message)}</p><a class="btn primary" href="#/tickets">Back to tickets</a></div>`; }
   }
   function routeInner() {
-    view.classList.remove('dash');
+    view.classList.remove('dash', 'td', 'tkl', 'ga', 'rvw');
     const h = (location.hash || '#/dashboard').replace(/^#\/?/, '').split('/').filter(Boolean); const [a, b, c] = h;
     if (!isSA() && (!a || a === 'dashboard')) { location.replace('#/tickets'); return; }
     if (!isSA() && a === 'tickets' && (c === 'resolve' || c === 'reopen') && !(T(b) && mine(T(b)))) { location.replace('#/tickets/' + b); return; }
@@ -508,9 +520,9 @@
   setInterval(() => { if (pending) refresh(); }, 1500);
   const doLogout = e => {
     if (e) e.preventDefault();
-    const side = e && e.currentTarget && e.currentTarget.closest('.sidebar');
+    const side = e && e.currentTarget && e.currentTarget.closest('.sidebar'), fromMenu = e && e.currentTarget && e.currentTarget.closest('.menu');
     const root = $('#modal-root'), prev = document.activeElement;
-    root.innerHTML = `<div class="backdrop logout-bd" role="dialog" aria-modal="true" aria-label="Logout"><div class="logout-dlg ${side ? 'by-side' : ''}"><p>Are you sure you want to logout?</p><button class="lo-yes" data-yes>Logout</button><button class="lo-no" data-no>Cancel</button></div></div>`;
+    root.innerHTML = `<div class="backdrop logout-bd" role="dialog" aria-modal="true" aria-label="Logout"><div class="logout-dlg ${side ? 'by-side' : fromMenu ? 'by-avatar' : ''}"><p>Are you sure you want to logout?</p><button class="lo-yes" data-yes>Logout</button><button class="lo-no" data-no>Cancel</button></div></div>`;
     const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', k); prev && prev.focus && prev.focus(); };
     const k = ev => { if (ev.key === 'Escape') close(); }; document.addEventListener('keydown', k);
     $('[data-no]', root).onclick = close; $('.logout-bd', root).onclick = ev => { if (ev.target === ev.currentTarget) close(); };
