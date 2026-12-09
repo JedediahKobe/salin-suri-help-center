@@ -417,3 +417,54 @@ button,.btn,a.btn,input[type=submit]{color:#fff !important}
 .rvw .page-head .btn{background:#78ce9f;border-color:#78ce9f}
 .rvw aside .btn.block{width:100%}
 .rvw aside .btn.danger.block{background:#ff8585}
+.b-reopened{background:#361bff;color:#fbfbfb}
+.rvw aside .card:first-child .kv:first-child b{color:#76ce98}
+
+/* dropdown overlay follows the app theme */
+select{color-scheme:dark}
+select option,select optgroup{background:#1f272c;color:#fff}
+select option:checked{background:#76ce98;color:#111}
+
+/* ---- settings + articles hub, latest Figma ---- */
+.set-cards{margin-top:31px;gap:27px;grid-template-columns:repeat(auto-fit,minmax(340px,600px))}
+.set-card{display:block;padding:20px;min-height:177px;border-radius:20px}
+.set-card .sc-head{display:flex;align-items:center;gap:10px;min-height:48px;margin:0 0 18px 10px}
+.set-card svg{flex:none;overflow:visible}
+.set-card h3{margin:0;font:500 30px/36px Inter,system-ui,sans-serif;color:#fff}
+.set-card p{margin:0;font:400 24px/29px Inter,system-ui,sans-serif;color:#b7b7b7}
+.pg-title{font-weight:500}.pg-sub{font-weight:400;margin:8px 0 31px}
+.hub{gap:24px 32px}
+.hub a.card{min-height:177px;padding:26px 20px}
+.hub .n{display:none}
+.hub .head{margin:0 0 26px 10px}
+
+/* axis labels sit exactly under the bar scale */
+.axis{gap:8px}
+.axis div.ticks{display:block;position:relative;height:34px}
+.axis .ticks span{position:absolute;top:10px;transform:translateX(-50%);white-space:nowrap}
+.axis .ticks span:last-child{transform:translateX(-100%)}
+
+/* ---- dashboard sync with Figma 4:241 (card sizes) ---- */
+.dash .stat{display:block;height:120px;padding:17px 10px 0;box-sizing:border-box}
+.dash .stat .num{display:block;font:500 45px/54px Inter,system-ui,sans-serif;color:#fffefe;margin:0}
+.dash .stat .lbl{font:400 20px/24px Inter,system-ui,sans-serif;color:#b7b7b7;margin-top:8px}
+.dash #dash-cols{align-items:start}
+.dash #dash-cols>section.card,.dash #dash-cols>.stack{height:509px;box-sizing:border-box}
+.dash #dash-cols>.stack>.card{height:509px;box-sizing:border-box;display:flex;flex-direction:column;padding:34px 24px 20px 22px}
+.dash #dash-cols>.stack>.card h3.xl{margin:0 0 15px}
+.dash #dash-cols>.stack .bar,.dash #dash-cols>.stack .axis{grid-template-columns:174px 1fr;gap:0}
+.dash #dash-cols>.stack .axis{margin-top:auto}
+.dash #top-row>.top3{height:326px;box-sizing:border-box;padding:31px 20px 20px}
+.dash #top-row>.top3 h3.xl{margin:0 0 16px}
+.dash .top3 .bar,.dash .top3 .axis{grid-template-columns:188px 1fr;gap:0}
+.dash .top3 .axis{margin-top:auto}
+@media (max-width:1100px){.dash #dash-cols>section.card,.dash #dash-cols>.stack,.dash #dash-cols>.stack>.card{height:auto}.dash #top-row>.top3{height:auto;min-height:326px}}
+.dash .page-head{margin-bottom:3px !important}
+.dash .table th{padding-top:10px;padding-bottom:0;height:23px;vertical-align:top;box-sizing:border-box}
+
+/* dropdown lists: dark in Chrome/Edge/Windows too */
+:root,html,body{color-scheme:dark}
+.tools select,.field select,select{color-scheme:dark;background-color:#1f272c}
+.tools select option,.field select option,select option,select optgroup{background-color:#1f272c !important;color:#fff !important}
+select option:checked,select option:hover{background:#76ce98 !important;color:#111 !important}
+.tools select{background-color:transparent}

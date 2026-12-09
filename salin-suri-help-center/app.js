@@ -19,7 +19,7 @@
   /* ---------- data ---------- */
   const tickets = [];
   const T = id => tickets.find(t => t.id === id);
-  const statusClass = s => ({ 'Pending': 'b-pending', 'In Progress': 'b-progress', 'Resolved': 'b-resolved' }[s] || 'b-pending');
+  const statusClass = s => ({ 'Pending': 'b-pending', 'In Progress': 'b-progress', 'Reopened': 'b-reopened', 'Resolved': 'b-resolved' }[s] || 'b-pending');
   const badge = s => `<span class="badge ${statusClass(s)}">${esc(s)}</span>`;
 
   const articles = [];
@@ -49,7 +49,7 @@
     const DAY = 864e5, nowMs = Date.now();
     const trend = f => { const cur = tickets.filter(t => f(t) && nowMs - (t._created || 0) < 30 * DAY).length, prev = tickets.filter(t => f(t) && nowMs - (t._created || 0) >= 30 * DAY && nowMs - (t._created || 0) < 60 * DAY).length;
       return prev ? Math.round((cur - prev) / prev * 100) : cur ? 100 : 0; };
-    const stat = (l, n, f) => { const d = trend(f), up = d >= 0; return `<div class="card stat"><div class="row"><span>${l}</span><b>${up ? '+' : ''}${d}%</b></div><div class="num">${n}<svg viewBox="0 0 20 28" aria-hidden="true">${up ? '<path d="M10 27V2M2 10l8-8 8 8"/>' : '<path d="M10 1v25M2 18l8 8 8-8"/>'}</svg></div></div>`; };
+    const stat = (l, n) => `<div class="card stat"><div class="num">${n}</div><div class="lbl">${l}</div></div>`;
     const CN = ['Device Connection', 'Sensors and Readings', 'Filtration System', 'Hardware issue', 'Application issue', 'Other'];
     const norm = x => (x || '').toLowerCase().replace(/&/g, 'and').trim();
     const cats = CN.map(n => [n, tickets.filter(t => norm(t.cat) === norm(n)).length]);
@@ -57,14 +57,14 @@
     const tally = (list, key) => { const m = {}; list.forEach(x => { const k = key(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3); };
     const solvers = tally(tickets.filter(t => t.status === 'Resolved'), t => t.respondent);
     const contribs = tally(articles.filter(a => a.status === 'published'), a => a._authorName);
-    const axis = m => `<div class="axis"><span></span><div>${[...new Set([1 / 8, 1 / 4, 1 / 2, 1].map(f => Math.max(1, Math.round(m * f))))].map(v => `<span>${v}</span>`).join('')}</div></div>`;
+    const axis = m => `<div class="axis"><span></span><div class="ticks">${[...new Set([1 / 8, 1 / 4, 1 / 2, 1].map(f => Math.max(1, Math.round(m * f))))].map(v => `<span style="left:${v / m * 100}%">${v}</span>`).join('')}</div></div>`;
     const top3 = (title, rows, empty) => { const m = Math.max(1, ...rows.map(r => r[1])); return `<section class="card top3"><h3 class="xl">${title}</h3>${rows.length ? `<div class="bars">${rows.map(([n, v]) => `<div class="bar"><span>${esc(n)}</span><i style="width:${Math.max(v / m * 100, 9)}%" title="${v}"></i></div>`).join('')}</div>${axis(m)}` : `<p class="hint" style="font-size:16px">${empty}</p>`}</section>`; };
     view.innerHTML = `
       <div class="grid cols-4">${stat('Total Tickets', tickets.length, () => true)}${stat('Pending Tickets', c('Pending'), t => t.status === 'Pending')}${stat('In Progress Tickets', c('In Progress'), t => t.status === 'In Progress')}${stat('Resolved Tickets', c('Resolved'), t => t.status === 'Resolved')}</div>
       <div class="grid" id="dash-cols">
         <section class="card"><div class="page-head" style="margin-bottom:8px"><h3 class="xl" style="margin:0">Recent Ticket</h3><a class="link" href="#/tickets">See all tickets →</a></div>
           <div class="scroll"><table class="table"><thead><tr><th>Ticket No.</th><th>Category</th><th>Date Created</th><th>Status</th></tr></thead><tbody>
-          ${tickets.slice(0, 8).map(t => `<tr class="click" data-go="#/tickets/${t.id}"><td>${t.no}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td><td>${badge(t.status)}</td></tr>`).join('')}</tbody></table></div></section>
+          ${tickets.slice(0, 8).map(t => `<tr class="click" data-go="#/tickets/${t.id}"><td>${t.no}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td><td>${badge(t.reopened && t.status === 'In Progress' ? 'Reopened' : t.status)}</td></tr>`).join('')}</tbody></table></div></section>
         <div class="stack">
           <section class="card"><h3 class="xl">Ticket Category</h3><div class="bars">${cats.map(([n, v]) => `<div class="bar"><span>${n}</span><i style="width:${Math.max(v / max * 100, 9)}%" title="${v}"></i></div>`).join('')}</div>${axis(max)}</section>
         </div>
@@ -74,11 +74,16 @@
   }
 
   /* ---------- Tickets list ---------- */
-  const tState = { q: '', status: '', sort: 'new', page: 1 };
+  const normTitle = x => String(x || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const titleTaken = (title, selfId) => { const n = normTitle(title); return !!n && articles.some(o => o.id !== selfId && o.status !== 'deleted' && normTitle(o.title) === n); };
+  const DUP = 'An article with this title already exists. Use a different title.';
+  const tState = { q: '', status: '', sort: 'old', page: 1 };
   function ticketsList() {
     const per = 13;
-    let rows = tickets.filter(t => (!tState.status || t.status === tState.status) &&
-      (!tState.q || [t.no, t.created, t.status, t.respondent].join(' ').toLowerCase().includes(tState.q.toLowerCase())));
+    const filtering = !!(tState.q || tState.status);
+    const hiddenForMe = t => !isSA() && (t.status === 'Resolved' || (!!t.respondent && !mine(t)));
+    let rows = tickets.filter(t => (filtering || !hiddenForMe(t)) && (!tState.status || t.status === tState.status || (tState.status === 'Reopened' && t.reopened && t.status === 'In Progress')) &&
+      (!tState.q || [t.no, t.cat, t.created, t.status, t.reopened && t.status === 'In Progress' ? 'Reopened' : '', t.respondent].join(' ').toLowerCase().includes(tState.q.toLowerCase())));
     rows.sort((a, b) => (tState.sort === 'new' ? 1 : -1) * (parseInt(b.id) - parseInt(a.id)));
     view.classList.add('tkl');
     const pages = Math.max(1, Math.ceil(rows.length / per)); tState.page = Math.min(tState.page, pages);
@@ -86,10 +91,10 @@
     view.innerHTML = `
       
       <div class="tools"><div class="search"><svg viewBox="0 0 18 18"><circle cx="8" cy="8" r="6"/><path d="m13 13 4 4"/></svg><input id="tq" placeholder="Search ticket number, date, status, respondent" value="${esc(tState.q)}" aria-label="Search tickets"></div>
-        <select id="ts" aria-label="Status"><option value="">Status</option>${['Pending', 'In Progress', 'Resolved'].map(s => `<option ${tState.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-        <select id="to" aria-label="Sort"><option value="new">Newest First</option><option value="old" ${tState.sort === 'old' ? 'selected' : ''}>Oldest First</option></select></div>
+        <select id="ts" aria-label="Status"><option value="">Status</option>${['Pending', 'In Progress', 'Reopened', 'Resolved'].map(s => `<option ${tState.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <select id="to" aria-label="Sort"><option value="old">Oldest First</option><option value="new" ${tState.sort === 'new' ? 'selected' : ''}>Newest First</option></select></div>
       <section class="card tk"><div class="scroll"><table class="table"><thead><tr><th>Ticket No.</th><th>Category</th><th>Date Created</th><th>Status</th><th>Respondent</th><th>Date Resolved</th></tr></thead><tbody>
-      ${slice.map(t => `<tr class="click" data-go="#/tickets/${t.id}"><td>${t.no}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td><td>${badge(t.status)}</td><td>${esc(t.respondent || '--')}</td><td>${esc(t.resolved || '--')}</td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No tickets match your search.</td></tr>'}</tbody></table></div></section>
+      ${slice.map(t => `<tr class="click" data-go="#/tickets/${t.id}"><td>${t.no}</td><td>${esc(t.cat)}</td><td>${esc(t.created)}</td><td>${badge(t.reopened && t.status === 'In Progress' ? 'Reopened' : t.status)}</td><td>${esc(t.respondent || '--')}</td><td>${esc(t.resolved || '--')}</td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No tickets match your search.</td></tr>'}</tbody></table></div></section>
       <div class="pager"><span>Showing ${rows.length ? (tState.page - 1) * per + 1 : 0}–${Math.min(tState.page * per, rows.length)} of ${rows.length} tickets</span>
         <div><button data-p="1" ${tState.page === 1 ? 'disabled' : ''}>First</button><button data-p="${tState.page - 1}" ${tState.page === 1 ? 'disabled' : ''}>Previous</button>
         ${Array.from({ length: pages }, (_, i) => `<button data-p="${i + 1}" class="${i + 1 === tState.page ? 'on' : ''}">${i + 1}</button>`).join('')}
@@ -104,7 +109,7 @@
   function ticketDetail(id) {
     const t = T(id); if (!t) return notFound();
     const st = t.status, resolved = st === 'Resolved';
-    const label = resolved ? 'Resolved' : t.reopened && st === 'In Progress' ? 'Reopened' : st;
+    const label = resolved ? 'Resolved' : st === 'Reopened' || (t.reopened && st === 'In Progress') ? 'Reopened' : st;
     const guideCard = `<section class="card"><h3>Related guide</h3><p class="gt">Reconnect your Salin-Suri device</p><p style="color:var(--muted);margin-bottom:18px;line-height:1.4">Share connection troubleshooting steps with the requester.</p><a class="btn block ${st === 'Pending' && !t.respondent ? 'primary' : ''}" href="#/articles/a1/view-live">View guide</a></section>`;
     const locked = !isSA() && !!t.respondent && !mine(t);
     const actions = locked ? `<div class="btn block" style="cursor:default">Assigned to ${esc(t.respondent)}</div>` : st === 'Pending' && !t.respondent
@@ -119,9 +124,9 @@
       : `<div class="label">Reply to requester</div><div class="field"><textarea id="reply" placeholder="Write a reply with the next troubleshooting step…" aria-label="Reply"></textarea></div>
         <div class="save-row"><span>Your reply will be visible to the requester.</span><button class="btn primary" data-act="send" style="min-width:180px">Send reply</button></div>`;
     view.innerHTML = `${crumb([['Tickets', '#/tickets'], [t.no, ''], ...(st === 'Pending' ? [] : [[label, '']])])}
-      <div class="page-head"><h2>${t.status === 'Pending' ? 'Ticket details' : resolved ? 'Ticket resolved' : t.reopened ? 'Ticket reopened' : 'Ticket in progress'}</h2><a class="btn primary" href="#/tickets">Back to tickets</a></div>
+      <div class="page-head"><h2>${t.status === 'Pending' ? 'Ticket details' : resolved ? 'Ticket resolved' : label === 'Reopened' ? 'Ticket reopened' : 'Ticket in progress'}</h2><a class="btn primary" href="#/tickets">Back to tickets</a></div>
       <div class="grid cols-main"><div class="stack">
-        <section class="card"><div class="page-head" style="margin-bottom:10px"><b class="tk-no">TICKET ${t.no}</b>${badge(label === 'Reopened' ? 'In Progress' : st).replace('>' + (label === 'Reopened' ? 'In Progress' : st), '>' + label)}</div>
+        <section class="card"><div class="page-head" style="margin-bottom:10px"><b class="tk-no">TICKET ${t.no}</b>${badge(label)}</div>
           <h3 class="xl tt">${esc(t.title)}</h3><p class="meta-line">${esc(t.cat)}  •  Created ${esc(t.created.replace(' ', ' at '))}</p>
           <div class="desc"><h3>Description</h3>${t.desc.map(p => `<p>${esc(p)}</p>`).join('')}</div></section>
         <section class="card"><div class="page-head" style="margin-bottom:16px"><h3 class="xl" style="margin:0">Conversation</h3><span style="color:var(--muted)">${t.messages.length} message${t.messages.length > 1 ? 's' : ''}</span></div>
@@ -139,7 +144,8 @@
       if (a === 'start') { Store.log(`Updated ticket #${t.no} status to In Progress`, 'Ticket'); if (!t.respondent) { claim(t); t.activity.push({ at: now(), text: `${ME} assigned the ticket` }); } t.status = 'In Progress'; t.activity.push({ at: now(), text: `${ME} started progress` }); toast('Progress started'); ticketDetail(id); }
       if (a === 'send') {
         const v = $('#reply').value.trim(); if (!v) { $('#reply').focus(); return toast('Write a reply first'); } Store.log(`Sent a ticket reply (#${t.no})`, 'Ticket');
-        t.messages.push({ who: `${ME} · Support`, at: now(), text: v }); t.activity.push({ at: now(), text: 'Troubleshooting reply sent' }); ticketDetail(id);
+        t.messages.push({ who: `${ME} · Support`, at: now(), text: v }); t.activity.push({ at: now(), text: 'Troubleshooting reply sent' });
+        if (t.status === 'Pending') { if (!t.respondent) { claim(t); t.activity.push({ at: now(), text: `${ME} assigned the ticket` }); } t.status = 'In Progress'; t.activity.push({ at: now(), text: `${ME} started progress` }); Store.log(`Updated ticket #${t.no} status to In Progress`, 'Ticket'); } ticketDetail(id);
       }
     });
   }
@@ -183,7 +189,7 @@
       e.preventDefault(); const v = $('#rn').value.trim();
       $('#of2').classList.toggle('invalid', !v); $('#of2 .err').hidden = !!v; if (!v) return;
       const at = now();
-      Store.log(`Reopened ticket #${t.no}`, 'Ticket'); t.prev = t.resolution; t.reopened = true; t.reopenNote = v; t.reopenAt = at.replace(' · ', ' '); t.status = 'In Progress'; t.resolution = null;
+      Store.log(`Reopened ticket #${t.no}`, 'Ticket'); t.prev = t.resolution; t.reopened = true; t.reopenNote = v; t.reopenAt = at.replace(' · ', ' '); t.status = 'Reopened'; t.resolution = null;
       t.messages.push({ who: `${t.respondent} · Reopening note`, at, text: v, sys: true });
       t.activity.push({ at, text: `${t.respondent} reopened the ticket` });
       toast('Ticket reopened'); location.hash = '#/tickets/' + t.id;
@@ -218,7 +224,7 @@
   function articlesHub() {
     const n = k => articles.filter(kf(k)).length;
     view.innerHTML = `
-      <div class="hub">${hubList().map(([name, , svg, d, k]) => `<a class="card" href="#/articles/list/${k}"><div class="n">${n(k)} article${n(k) === 1 ? '' : 's'}</div><div class="head">${svg}<h3>${name}</h3></div><p>${d}</p></a>`).join('')}</div>`;
+      <div class="hub">${hubList().map(([name, , svg, d, k]) => `<a class="card" href="#/articles/list/${k}"><div class="head">${svg}<h3>${name}</h3></div><p>${d}</p></a>`).join('')}</div>`;
   }
   const lState = { q: '', cat: '', sort: 'new', page: 1 };
   function articleList(kind) {
@@ -235,7 +241,7 @@
     else if (!rows.length) body = `<div class="empty"><h3>No drafts found</h3><p>No articles match “${esc(lState.q)}”. Try another keyword or clear your filters.</p><button class="btn primary" id="clr">Clear search and filters</button></div>`;
     else body = `<div class="scroll"><table class="table"><thead><tr><th>Article</th><th>Category</th><th>Last edited</th>${kind === 'drafts' ? '' : '<th>Status</th>'}<th>Action</th></tr></thead><tbody>${pageRows.map(a => `<tr class="click" data-go="${a.status === 'draft' || a.status === 'changes' ? `#/articles/${a.id}/edit` : a.status === 'review' ? `#/articles/${a.id}/review` : `#/articles/${a.id}/view`}"><td>${esc(a.title)}<small>${esc(a.desc)}</small></td><td>${esc(a.cat)}</td><td>${esc(a.edited)}</td>${kind === 'drafts' ? '' : `<td><span class="badge b-${a.status}">${ART_LABEL[a.status]}</span></td>`}<td style="color:var(--accent)">${a.status === 'draft' || a.status === 'changes' ? 'Edit draft →' : a.status === 'review' ? 'Review →' : 'View →'}</td></tr>`).join('')}</tbody></table></div>`;
     view.innerHTML = `${crumb([['Articles', '#/articles'], [meta[0], '']])}
-      <div class="page-head"><div><h2>${meta[0]}</h2><p class="sub">${kind === 'drafts' ? 'Continue writing and submit articles for review. Drafts are only visible to the support team.' : esc(meta[3])}</p></div><a class="btn primary"${kind === 'pending' ? ' style="display:none"' : ''} href="${kind === 'guide' && isSA() ? '#/articles/guide/new' : '#/articles/new'}">${kind === 'guide' && isSA() ? 'Create guide article' : 'Create article'}</a></div>
+      <div class="page-head"><div><h2>${meta[0]}</h2><p class="sub">${kind === 'drafts' ? 'Continue writing and submit articles for review. Drafts are only visible to the support team.' : esc(meta[3])}</p></div><a class="btn primary"${['pending', 'archived', 'deleted'].includes(kind) ? ' style="display:none"' : ''} href="${kind === 'guide' && isSA() ? '#/articles/guide/new' : '#/articles/new'}">${kind === 'guide' && isSA() ? 'Create guide article' : 'Create article'}</a></div>
       <div class="tools"><div class="search"><svg viewBox="0 0 18 18"><circle cx="8" cy="8" r="6"/><path d="m13 13 4 4"/></svg><input id="lq" placeholder="Search article, category" value="${esc(lState.q)}" aria-label="Search articles"></div>
         <select id="lc" aria-label="Category"><option value="">Category</option>${CATS.map(c => `<option ${lState.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
         <select id="ls" aria-label="Sort"><option value="new">Newest First</option><option value="old" ${lState.sort === 'old' ? 'selected' : ''}>Oldest First</option></select></div>
@@ -267,7 +273,7 @@
         <div class="field" id="fb"><label>Guide content *</label><div class="rte"><div class="rte-bar" role="toolbar"><button type="button" data-c="bold"><b>B</b></button><button type="button" data-c="italic"><i>I</i></button><button type="button" data-c="insertUnorderedList">• List</button><button type="button" data-c="insertOrderedList">1. List</button><button type="button" data-c="link">Link</button></div>
           <div class="rte-body" id="ab" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your guide here. Include clear troubleshooting steps and a next step if the problem continues.">${a.body}</div></div><div class="err" hidden>Add guide content and choose a category to continue.</div></div>
         <div class="save-row"><span>Only the support team can see drafts.</span><span style="display:flex;gap:12px;align-items:center"><label style="font-size:13px"><input type="checkbox" id="sf"> Demo: fail next save</label><button class="btn" id="sv">Save draft</button></span></div></section>
-      <aside class="stack"><section class="card"><h3 class="xl" style="font-size:28px">Article settings</h3>${kv('Status', ART_LABEL[a.status])}<div class="field" id="fc"><label for="ac">Category *</label><select id="ac"><option value="">Select a category  ▾</option>${CATS.map(c => `<option ${a.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select><div class="err" hidden>Choose a category.</div></div>${kv('Visibility', 'Not visible to users')}</section>
+      <aside class="stack"><section class="card"><h3 class="xl" style="font-size:28px">Article settings</h3>${kv('Status', ART_LABEL[a.status])}<div class="field" id="fc"><label for="ac">Category *</label><select id="ac"><option value="">Select a category</option>${CATS.map(c => `<option ${a.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select><div class="err" hidden>Choose a category.</div></div>${kv('Visibility', 'Not visible to users')}</section>
         <section class="card"><h3 class="xl" style="font-size:28px">Ready for review?</h3><ul class="check" id="ck"></ul><div class="stack" style="gap:12px"><button class="btn block" id="pv">Preview article</button><button class="btn primary block" id="sb">${changes ? 'Resubmit for review' : 'Submit for review'}</button></div><p class="hint" style="margin-top:14px">A reviewer must publish the guide before users can see it.</p></section>
         ${changes ? `<section class="card"><h3 class="xl" style="font-size:28px">Reviewer feedback</h3><p style="line-height:1.5">${esc(a.feedback)}</p></section>` : ''}
         ${!isNew && !changes ? `<section class="card"><h3 class="xl" style="font-size:28px">Manage draft</h3><p style="color:var(--muted);line-height:1.5;margin-bottom:16px">Move this article to Deleted Articles if it is no longer needed.</p><button class="btn danger" id="dl">Delete draft</button></section>` : ''}</aside></div>`;
@@ -277,8 +283,9 @@
     const touch = () => { dirty = true; failed = false; state = 'Unsaved changes'; cls = 'warn'; render(); };
     ['at', 'ad', 'ac'].forEach(i => $('#' + i).addEventListener('input', touch)); $('#ab').addEventListener('input', touch);
     view.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { $('#ab').focus(); const c = b.dataset.c; if (c === 'link') { const u = prompt('Link URL'); if (u) document.execCommand('createLink', false, u); } else document.execCommand(c); touch(); });
+    const dupCheck = () => { if (!a.title || !titleTaken(a.title, a.id)) return false; $('#ft').classList.add('invalid'); const e = $('#ft .err'); e.textContent = DUP; e.hidden = false; state = 'Title already in use'; cls = 'bad'; render(); $('#at').focus(); return true; };
     function save() {
-      read(); if (!a.title && !a.desc && !a.body) { state = 'Nothing to save yet'; cls = 'warn'; render(); return false; }
+      read(); if (dupCheck()) return false; if (!a.title && !a.desc && !a.body) { state = 'Nothing to save yet'; cls = 'warn'; render(); return false; }
       if ($('#sf').checked) { failed = true; state = 'Save failed · changes not saved'; cls = 'bad'; $('#sf').checked = false; render(); return false; }
       a.edited = now(); a.title = a.title || 'Untitled article';
       if (isNew) { const n = { ...a, id: Store.newId(), _authorId: Store.user && Store.user.uid, _authorName: Store.user && Store.user.name }; articles.unshift(n); draftNew = null; a = n; location.replace(`#/articles/${n.id}/edit`); }
@@ -286,9 +293,11 @@
     }
     $('#sv').onclick = () => { const ok = save(); if (ok) { if (isNew) return; $('#sv').blur(); } };
     function validate() {
-      read(); const bad = { ft: !a.title, fd: !a.desc, fb: $('#ab').textContent.trim().length < 20 || !a.cat, fc: !a.cat };
+      read(); { const e0 = $('#ft .err'); if (e0) e0.textContent = 'Enter an article title.'; }
+      const bad = { ft: !a.title, fd: !a.desc, fb: $('#ab').textContent.trim().length < 20 || !a.cat, fc: !a.cat };
       Object.entries(bad).forEach(([k, v]) => { $('#' + k).classList.toggle('invalid', v); const e = $('#' + k + ' .err'); if (e) e.hidden = !v; });
       const any = Object.values(bad).some(Boolean); if (any) { state = 'Complete required fields'; cls = 'bad'; render(); }
+      if (!any && dupCheck()) return false;
       return !any;
     }
     $('#sb').onclick = () => {
@@ -319,7 +328,7 @@
     let side;
     if (pub) side = `<section class="card"><h3 class="xl" style="font-size:28px">Publication details</h3>${kv('Status', 'Published')}${kv('Author', a._authorName || '--')}${kv('Visibility', 'Visible to all users')}${kv('Category', a.cat)}${kv('Published', a.publishedAt || 'Just now')}<div class="stack" style="gap:12px"><button class="btn block" id="ed">Edit article</button><a class="btn primary block" href="#/articles/${a.id}/view-live">View live article</a></div><p class="hint" style="margin-top:14px">Edits can be reviewed before updating the live guide.</p></section>
       <section class="card"><h3 class="xl" style="font-size:28px">Manage availability</h3><p style="color:var(--muted);line-height:1.5;margin-bottom:16px">Unpublish this guide to hide it from users and move it back to drafts.</p><div class="stack" style="gap:12px"><button class="btn block" id="ar">Archive Article</button><button class="btn block" id="de">Delete Article</button><button class="btn danger block" id="up">Unpublish article</button></div></section>`;
-    else side = `<section class="card"><h3 class="xl" style="font-size:28px">Submission details</h3>${kv('Status', ART_LABEL[a.status])}${kv('Category', a.cat)}${kv('Visibility', 'Not visible to users')}<h4 style="font-size:22px;margin:18px 0 8px;font-weight:500">What happens next?</h4><p style="color:var(--muted);line-height:1.5;margin-bottom:18px">A reviewer checks your guide and either publishes it or requests changes.</p><a class="btn block" href="#/articles/list/mine">Go to My Articles</a>${a.status === 'review' && isSA() ? `<a class="btn primary block" style="margin-top:12px" href="#/articles/${a.id}/review">Open as reviewer</a>` : ''}</section>`;
+    else side = `<section class="card"><h3 class="xl" style="font-size:28px">Submission details</h3>${kv('Status', ART_LABEL[a.status])}${kv('Author', a._authorName || '--')}${kv('Category', a.cat)}${kv('Visibility', 'Not visible to users')}<h4 style="font-size:22px;margin:18px 0 8px;font-weight:500">What happens next?</h4><p style="color:var(--muted);line-height:1.5;margin-bottom:18px">A reviewer checks your guide and either publishes it or requests changes.</p><a class="btn block" href="#/articles/list/mine">Go to My Articles</a>${a.status === 'review' && isSA() ? `<a class="btn primary block" style="margin-top:12px" href="#/articles/${a.id}/review">Open as reviewer</a>` : ''}</section>`;
     if (live) { view.innerHTML = `${crumb([['Guide Articles', '#/articles/list/guide'], [a.cat, '']])}<div class="page-head"><h2>Help guide</h2>${back('Back', 'javascript:history.back()')}</div>${body}`; return; }
     view.classList.add('ga', 'rvw');
     view.innerHTML = `${pub ? crumb([['Guide Articles', '#/articles/list/guide'], ['Published Articles', '#/articles/list/published'], ['Article', '']]) : crumb([['Articles', '#/articles'], ['My Articles', '#/articles/list/mine'], ['Submitted for review', '']])}
@@ -337,7 +346,7 @@
     view.innerHTML = `${crumb([['Guide Articles', '#/articles/list/guide'], ['Review', '']])}
       <div class="page-head"><h2>Review article</h2><a class="btn primary" href="#/articles">Back to articles</a></div>
       <div class="grid cols-main"><section class="card"><div class="tag-row"><span>${esc(a.cat)}</span><span>Guide article</span></div><h2 style="font-size:40px;margin-bottom:14px">${esc(a.title)}</h2><p style="color:var(--muted);font-size:20px;margin-bottom:24px">${esc(a.desc)}</p><div class="article-body">${a.body}</div></section>
-      <aside class="stack"><section class="card"><h3 class="xl" style="font-size:28px">Review decision</h3>${kv('Current visibility', 'Not visible to users')}<div class="field" id="fn"><label for="rv" class="label">Reviewer note</label><textarea id="rv" placeholder="Describe any corrections or missing details…"></textarea><div class="err" hidden>Add a note so the author knows what to change.</div></div>
+      <aside class="stack"><section class="card"><h3 class="xl" style="font-size:28px">Review decision</h3>${kv('Status', 'Under Review')}${kv('Author', a._authorName || '--')}${kv('Current visibility', 'Not visible to users')}<div class="field" id="fn"><label for="rv" class="label">Reviewer note</label><textarea id="rv" placeholder="Describe any corrections or missing details…"></textarea><div class="err" hidden>Add a note so the author knows what to change.</div></div>
         <div class="stack" style="gap:12px"><button class="btn block" id="rc">Request changes</button><button class="btn primary block" id="pb">Publish article</button></div><p class="hint" style="margin-top:14px">Publishing makes this guide visible to users.</p></section>
         <section class="card"><h3 class="xl" style="font-size:28px">Review focus</h3>${[['01', 'Accuracy', 'Check that the connection steps match the app.'], ['02', 'Clarity', 'Make sure each step is easy for users to follow.'], ['03', 'Next steps', 'Confirm that users know how to get more help.']].map(([n, h, p]) => `<div style="display:flex;gap:14px;margin-bottom:18px"><b style="color:var(--accent)">${n}</b><div><b style="font-size:18px">${h}</b><p style="color:var(--muted);line-height:1.4;margin-top:4px">${p}</p></div></div>`).join('')}</section></aside></div>`;
     $('#rc').onclick = () => { const v = $('#rv').value.trim(); $('#fn').classList.toggle('invalid', !v); $('#fn .err').hidden = !!v; if (!v) return $('#rv').focus(); Store.log(`Requested changes on an article (${a.title})`, 'Article'); a.status = 'changes'; a.feedback = v; a.edited = now(); toast('Changes requested'); location.hash = '#/articles/' + a.id + '/edit'; };
@@ -365,12 +374,14 @@
     ['gt', 'gd', 'gc'].forEach(i => $('#' + i).addEventListener('input', () => { state = 'Unsaved changes'; cls = 'warn'; render(); }));
     $('#gb').addEventListener('input', () => { state = 'Unsaved changes'; cls = 'warn'; render(); });
     view.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { $('#gb').focus(); const c = b.dataset.c; if (c === 'link') { const u = prompt('Link URL'); if (u) document.execCommand('createLink', false, u); } else document.execCommand(c); render(); });
+    const dupG = () => { const v = read(); if (!v.title || !titleTaken(v.title, cur && cur.id)) return false; $('#gft').classList.add('invalid'); const e = $('#gft .err'); e.textContent = DUP; e.hidden = false; state = 'Title already in use'; cls = 'bad'; render(); $('#gt').focus(); return true; };
     const save = status => { const v = read(); if (!cur) { cur = { id: Store.newId(), feedback: '', _authorId: Store.user && Store.user.uid, _authorName: Store.user && Store.user.name }; articles.unshift(cur); } Object.assign(cur, v, { title: v.title || 'Untitled article', status, edited: now() }); return cur; };
-    $('#gv').onclick = () => { const v = read(); if (!v.title && !v.desc && !v.body) { state = 'Nothing to save yet'; cls = 'warn'; return render(); } save('draft'); state = 'Draft saved just now'; cls = 'ok'; render(); toast('Draft saved'); };
+    $('#gv').onclick = () => { if (dupG()) return; const v = read(); if (!v.title && !v.desc && !v.body) { state = 'Nothing to save yet'; cls = 'warn'; return render(); } save('draft'); state = 'Draft saved just now'; cls = 'ok'; render(); toast('Draft saved'); };
     $('#gs').onclick = () => {
       const v = read(), bad = { gft: !v.title, gfd: !v.desc, gfb: $('#gb').textContent.trim().length < 20, gfc: !v.cat };
       Object.entries(bad).forEach(([k, b]) => { $('#' + k).classList.toggle('invalid', b); $('#' + k + ' .err').hidden = !b; });
       if (Object.values(bad).some(Boolean)) { state = 'Complete required fields'; cls = 'bad'; return render(); }
+      if (dupG()) return;
       const a = save('review'); toast('Article submitted'); location.hash = `#/articles/${a.id}/review`;
     };
     render();
@@ -385,12 +396,13 @@
   const head = (title, sub, extra = '') => `<div class="pg-head"><div><h2 class="pg-title">${title}</h2><p class="pg-sub">${sub}</p></div>${extra}</div>`;
   const pagerHtml = (st, per, total, noun) => { const pages = Math.max(1, Math.ceil(total / per)); st.page = Math.min(st.page, pages);
     return `<div class="pager"><span>Showing ${total ? (st.page - 1) * per + 1 : 0}–${Math.min(st.page * per, total)} of ${total} ${noun}</span><div><button data-p="1" ${st.page === 1 ? 'disabled' : ''}>First</button><button data-p="${st.page - 1}" ${st.page === 1 ? 'disabled' : ''}>Previous</button>${Array.from({ length: pages }, (_, i) => `<button data-p="${i + 1}" class="${i + 1 === st.page ? 'on' : ''}">${i + 1}</button>`).join('')}<button data-p="${st.page + 1}" ${st.page === pages ? 'disabled' : ''}>Next</button><button data-p="${pages}" ${st.page === pages ? 'disabled' : ''}>Last</button></div></div>`; };
-  const gIcon = '<svg viewBox="0 0 48 48"><circle cx="17" cy="16" r="6"/><path d="M5 38c0-7 5-11 12-11s12 4 12 11"/><circle cx="34" cy="18" r="5"/><path d="M33 28c6 0 10 3 10 9"/></svg>';
-  const lIcon = '<svg viewBox="0 0 48 48"><rect x="9" y="5" width="30" height="38" rx="4"/><path d="M16 15h16M16 23h16M16 31h10"/></svg>';
+  const gIcon = "<svg width=\"48\" height=\"48\" viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"#76CE98\" stroke-width=\"2\" stroke-miterlimit=\"2\" stroke-linecap=\"square\"><path d=\"M15 12.5C15 14.98 12.98 17 10.5 17C8.01 17 6 14.98 6 12.5C6 10.01 8.01 8 10.5 8C12.98 8 15 10.01 15 12.5Z\"/><path d=\"M7 28H15.5V26.5C15.5 22.7 13.3 20.5 10.5 20.5C7.7 20.5 5.5 22.7 5.5 26.5V28H7Z\"/><path d=\"M42 12.5C42 14.98 39.98 17 37.5 17C35.01 17 33 14.98 33 12.5C33 10.01 35.01 8 37.5 8C39.98 8 42 10.01 42 12.5Z\"/><path d=\"M34 28H42.5V26.5C42.5 22.7 40.3 20.5 37.5 20.5C34.7 20.5 32.5 22.7 32.5 26.5V28H34Z\"/><path d=\"M28 23C28 25.20 26.20 27 24 27C21.79 27 20 25.20 20 23C20 20.79 21.79 19 24 19C26.20 19 28 20.79 28 23Z\"/><path d=\"M13.5 42.5H36V41C36 35.2 30.8 31.5 24 31.5C17.2 31.5 12 35.2 12 41V42.5H13.5Z\"/></svg>";
+  const lIcon = "<svg width=\"34\" height=\"38\" viewBox=\"0 0 34 38\" fill=\"none\" stroke=\"#76CE98\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M29.44 16.11V15.22C29.44 8.51 29.44 5.16 27.36 3.08C25.27 1.00 21.92 1 15.22 1C8.51 1 5.16 1 3.08 3.08C1.00 5.16 1 8.51 1 15.22V23.22C1 29.06 1 31.98 2.61 33.95C2.91 34.31 3.23 34.64 3.59 34.94C5.56 36.55 8.48 36.55 14.33 36.55M8.11 9.88H22.33M8.11 17H15.22\"/><path d=\"M27.66 30.33L25 29.35V24.99M17 28.55C17 29.60 17.20 30.64 17.60 31.61C18.01 32.58 18.60 33.46 19.34 34.21C20.08 34.95 20.96 35.54 21.93 35.94C22.90 36.34 23.94 36.55 25 36.55C26.05 36.55 27.09 36.34 28.06 35.94C29.03 35.54 29.91 34.95 30.65 34.21C31.39 33.46 31.98 32.58 32.39 31.61C32.79 30.64 33 29.60 33 28.55C33 26.43 32.15 24.39 30.65 22.89C29.15 21.39 27.12 20.55 25 20.55C22.87 20.55 20.84 21.39 19.34 22.89C17.84 24.39 17 26.43 17 28.55Z\"/></svg>";
   function settingsHome() {
+    view.classList.add('tkl');
     view.innerHTML = `<h2 class="pg-title">Settings</h2><p class="pg-sub">Manage admin account and access activity logs.</p>
-      <div class="set-cards"><a class="set-card" href="#/settings/admins">${gIcon}<div><h3>Admin Management</h3><p>Control who can access Salin-Suri Support Help Center</p></div></a>
-      <a class="set-card" href="#/settings/logs">${lIcon}<div><h3>Activity Logs</h3><p>Monitor administrator activity in Salin-Suri Help Center</p></div></a></div>`;
+      <div class="set-cards"><a class="set-card" href="#/settings/admins"><div class="sc-head">${gIcon}<h3>Admin Management</h3></div><p>Control who can access Salin-Suri Support Help Center</p></a>
+      <a class="set-card" href="#/settings/logs"><div class="sc-head">${lIcon}<h3>Activity Logs</h3></div><p>Monitor administrator activity in Salin-Suri Help Center</p></a></div>`;
   }
   const aState = { q: '', role: '', page: 1 };
   function adminList() {

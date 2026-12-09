@@ -29,19 +29,18 @@ document.getElementById('go').onclick = async e => {
     log('Signed in as ' + email);
     const T = F.Timestamp, now = Date.now(), H = 3600e3;
     const cats = ['Device Connection', 'Sensors & Readings', 'Filtration System', 'Hardware Issue', 'Application Issue', 'Other', 'Device Connection', 'Device Connection'];
-    const status = ['Pending', 'Pending', 'In Progress', 'In Progress', 'Resolved', 'Resolved', 'Pending', 'In Progress'];
     const batch = F.writeBatch(db);
     cats.forEach((cat, i) => {
-      const n = 2001 + i, created = now - (8 - i) * 26 * H, st = status[i], resp = st === 'Pending' ? '' : 'Test Respondent';
+      const n = 2001 + i, created = now - (8 - i) * 26 * H, st = 'Pending';
       batch.set(F.doc(db, 'tickets', String(n)), {
         number: n, category: cat, status: st, title: 'Unable to connect my Salin-Suri device',
         description: ['My Salin-Suri device appears offline in the app and I can’t reconnect it.', 'It is powered on and near my phone, but no new readings are showing.'],
         requesterId: user.uid, requesterName: 'Test requester',
-        respondentId: null, respondentName: resp,
+        respondentId: null, respondentName: '',
         createdAt: T.fromMillis(created),
-        resolvedAt: st === 'Resolved' ? T.fromMillis(created + 5 * H) : null,
+        resolvedAt: null,
         reopened: false, reopenNote: null, reopenedAt: null,
-        resolution: st === 'Resolved' ? { title: 'Reconnected the device', summary: 'Re-paired the device and confirmed readings are syncing.' } : null,
+        resolution: null,
         previousResolution: null,
         messages: [{ author: 'Ticket requester', text: 'Please help me reconnect my device so I can view the latest readings.', system: false, createdAt: T.fromMillis(created) }],
         activity: [{ text: 'Ticket created', createdAt: T.fromMillis(created) }],
